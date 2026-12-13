@@ -33,6 +33,7 @@ std::string contentsToQc(std::uint32_t contents) {
     auto add=[&](const char* token){if(!result.empty())result+=' ';result+=token;};
     if(contents&grate)add("grate");
     if(contents&solid)add("solid");else add("notsolid");
+    if((contents&grate)&&(contents&solid))throw std::runtime_error("project export contents combination is not representable in QC");
     if(contents&ladder)add("ladder");
     if(contents&monster)add("monster");
     return result;

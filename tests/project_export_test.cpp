@@ -53,6 +53,12 @@ int main(int argc,char** argv) {
            built.document.materials[0].path!="models/test/"||built.document.surfaceProperty!="metal"||built.document.contents!=doc.contents||!built.document.sequences[0].loop||built.document.sequences[0].fps!=24)
             throw std::runtime_error("exported QC differs");
         const auto rebuilt=write_experimental_animated_group(built.document,props,meta,true,2);
+        if(read_u32(rebuilt.mdl,296)!=doc.contents)throw std::runtime_error("contents rebuild differs");
+        auto solidAndGrate=doc;solidAndGrate.contents|=1u;
+        rejected=false;
+        try{export_experimental_project(write_experimental_animated_group(solidAndGrate,props,meta,true,2));}
+        catch(const std::runtime_error& e){rejected=std::string(e.what())=="project export contents combination is not representable in QC";}
+        if(!rejected)throw std::runtime_error("unrepresentable contents combination was exported");
         const auto a=read_experimental_group_geometry(original),z=read_experimental_group_geometry(rebuilt);
         if(a.size()!=z.size())throw std::runtime_error("body count differs");
         for(std::size_t b=0;b<a.size();++b) {

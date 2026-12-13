@@ -6,6 +6,8 @@
   "command_status_scope": "complete-reference-semantics",
   "experimental_qc_subsets": {
     "$modelname": "single relative mdl output name",
+    "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export; joint properties unsupported",
+    "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits and joint contents unsupported",
     "$cdmaterials": "ordered literal material directories",
     "$body": "named explicit SMD geometry; no blocks",
     "$attachment": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected",
@@ -268,7 +270,8 @@
     {
       "name": "$contents",
       "reference_handler": "Cmd_Contents",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Model-level contents supports Source add/remove mask semantics for grate, ladder, solid, monster, and notsolid; other tokens and joint contents remain unsupported."
     },
     {
       "name": "$jointcontents",

@@ -446,21 +446,23 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         if(kind=="$bbox")result.project.headerMetadata.hull=value;
                         else result.project.headerMetadata.view=value;
                     } else if(kind=="$contents") {
-                        // Source starts with CONTENTS_SOLID, then applies each token's
-                        // add/remove masks in source order.
+                        // Source starts with CONTENTS_SOLID, then applies accumulated add/remove masks.
                         constexpr std::uint32_t solid=0x00000001u, grate=0x00000008u,
                             monster=0x02000000u, ladder=0x20000000u;
                         if(c.done()||c.peek().line!=command.line)
                             throw Failure(command,"$contents requires at least one flag");
+                        std::uint32_t addFlags=0,removeFlags=0;
                         while(!c.done()&&c.peek().line==command.line) {
                             const auto token=argument();const auto flag=lower(token.text);
-                            if(flag=="grate")result.project.contents=(result.project.contents|grate)&~solid;
-                            else if(flag=="ladder")result.project.contents|=ladder;
-                            else if(flag=="solid")result.project.contents|=solid;
-                            else if(flag=="monster")result.project.contents|=monster;
-                            else if(flag=="notsolid")result.project.contents&=~solid;
+                            if(flag=="grate"){addFlags|=grate;removeFlags|=solid;}
+                            else if(flag=="ladder")addFlags|=ladder;
+                            else if(flag=="solid")addFlags|=solid;
+                            else if(flag=="monster")addFlags|=monster;
+                            else if(flag=="notsolid")removeFlags|=solid;
                             else throw Failure(token,"unsupported $contents flag: "+token.text);
                         }
+                        result.project.contents|=addFlags;
+                        result.project.contents&=~removeFlags;
                     } else if(kind=="$surfaceprop") {
                         const auto property=argument();
                         if(property.text.empty()||property.text.size()>4096||std::any_of(property.text.begin(),property.text.end(),[](unsigned char c){return c<32||c==127;}))throw Failure(property,"invalid surface property");

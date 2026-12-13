@@ -33,7 +33,10 @@ int main(int argc,char** argv) {
     require(grateContents.ok()&&grateContents.document.contents==0x22000008u);
     put(base/"model.qc",qc+"$contents grate solid notsolid solid\n");
     const auto orderedContents=build_document(base/"model.qc");
-    require(orderedContents.ok()&&orderedContents.document.contents==1u);
+    require(orderedContents.ok()&&orderedContents.document.contents==8u);
+    put(base/"model.qc",qc+"$contents grate\n$contents solid\n");
+    const auto acrossCommands=build_document(base/"model.qc");
+    require(acrossCommands.ok()&&acrossCommands.document.contents==9u);
     auto bad=[&](const std::string& input) { put(base/"model.qc",input); require(!build_document(base/"model.qc").ok()); };
     put(base/"model.qc","$modelname test.mdl\n$bodygroup skirt { studio reference.smd blank }\n$sequence idle reference.smd\n");
     auto grouped=build_document(base/"model.qc");require(grouped.ok());
