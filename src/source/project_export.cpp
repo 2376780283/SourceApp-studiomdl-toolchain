@@ -57,18 +57,18 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     const auto boneBase=read_u32(group.mdl,160);
     std::vector<std::pair<std::string,std::string>> jointSurfaceProperties;
     std::vector<std::pair<std::string,std::uint32_t>> jointContents;
-    constexpr std::uint32_t supportedContents=1u|8u|0x02000000u|0x20000000u;
+    constexpr std::uint32_t supportedJointContents=1u|8u|0x02000000u|0x20000000u;
     for(std::size_t b=0;b<recovered.models.front().geometry.bones.size();++b) {
         const auto owner=boneBase+b*216;
-        if(read_u32(group.mdl,owner+180)!=1)
+        if(read_u32(group.mdl,owner+152)!=0x400u)
             throw std::runtime_error("project export unsupported bone properties");
-        const auto contents=read_u32(group.mdl,owner+208);
-        if(contents&~supportedContents)throw std::runtime_error("project export unsupported bone contents");
-        const auto parentContents=recovered.models.front().geometry.bones[b].parent<0?read_u32(group.mdl,296):read_u32(group.mdl,boneBase+static_cast<std::size_t>(recovered.models.front().geometry.bones[b].parent)*216+208);
-        if(contents!=parentContents)jointContents.emplace_back(recovered.models.front().geometry.bones[b].name,contents);
+        const auto contents=read_u32(group.mdl,owner+180);
+        if(contents&~supportedJointContents)throw std::runtime_error("project export unsupported bone contents");
+        const auto parent=recovered.models.front().geometry.bones[b].parent;
+        const auto inheritedContents=parent<0?read_u32(group.mdl,296):read_u32(group.mdl,boneBase+static_cast<std::size_t>(parent)*216+180);
+        if(contents!=inheritedContents)jointContents.emplace_back(recovered.models.front().geometry.bones[b].name,contents);
         const auto surface=textAt(checked_add(owner,read_u32(group.mdl,owner+176)));
         if(surface.empty()||surface.size()>4096)throw std::runtime_error("project export invalid bone surface property");
-        const auto parent=recovered.models.front().geometry.bones[b].parent;
         std::string inherited=surfaceProperty;
         for(auto ancestor=parent;ancestor>=0;ancestor=recovered.models.front().geometry.bones[static_cast<std::size_t>(ancestor)].parent){
             const auto ancestorOwner=boneBase+static_cast<std::size_t>(ancestor)*216;

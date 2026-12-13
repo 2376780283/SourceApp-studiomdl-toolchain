@@ -163,7 +163,7 @@ P0 尚未完成：完整 MDL 布局、VTX 硬件路径、checksum 原工具对�
 
 第42轮 review：几何回读新增跨表累计≤1000000 mesh/group/strip/state表项、≤8MiB字符串扫描、≤32MiB展开三角形材质文本预算；即使偏移重复引用同一输入区域也累计计费。2050个texture共享4096字节名称的紧凑损坏样本验证工作预算拒绝路径；普通与ASan/UBSan回归通过。这些预算不等同于完整峰值内存约束。
 
-第43–50轮：新增受控生成组的 PC QC/SMD 工程导出，逆转默认+Z90与FlipV一次，输出 `model.qc`、`body_N.smd`、`animation_N.smd`，保留名称、材质目录、fps/loop；支持空 `$cdmaterials ""`。默认总文本预算32MiB、单SMD8MiB。固定输出文件名不取自输入路径。模型级`$surfaceprop`、受控`$contents`词项和`$jointsurfaceprop`骨骼覆盖可往返；`$jointcontents`仍未支持，其他无法表达的骨骼属性及header flags明确拒绝。`$contents`限定grate/ladder/solid/monster/notsolid，按Source add/remove掩码语义处理，未知词和未知MDL contents位拒绝。双body/双sequence、59.94二进制单精度fps、空目录及300帧回读回归覆盖；非原编译器/PC工具验收。
+第43–50轮：新增受控生成组的 PC QC/SMD 工程导出，逆转默认+Z90与FlipV一次，输出 `model.qc`、`body_N.smd`、`animation_N.smd`，保留名称、材质目录、fps/loop；支持空 `$cdmaterials ""`。默认总文本预算32MiB、单SMD8MiB。固定输出文件名不取自输入路径。模型级`$surfaceprop`、受控`$contents`词项以及`$jointsurfaceprop`/`$jointcontents`骨骼覆盖可往返；`$jointcontents`使用Source父骨继承、重复声明后值覆盖，限grate/ladder/solid/monster/notsolid，未知骨与位拒绝。其他无法表达的骨骼属性及header flags明确拒绝。`$contents`限定grate/ladder/solid/monster/notsolid，按Source add/remove掩码语义处理，未知词和未知MDL contents位拒绝。双body/双sequence、59.94二进制单精度fps、空目录及300帧回读回归覆盖；非原编译器/PC工具验收。
 
 ```bash
 model-toolchain experimental-decompile model.mdl model.vvd model.dx90.vtx new-project

@@ -465,24 +465,15 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         result.project.contents&=~removeFlags;
                     } else if(kind=="$jointcontents") {
                         const auto bone=argument();
-                        auto validBone=[](const Token& value){return !value.text.empty()&&value.text.size()<=4096&&std::none_of(value.text.begin(),value.text.end(),[](unsigned char c){return c<32||c==127;});};
+                        auto validBone=[](const Token& value){return !value.text.empty()&&value.text.size()<128&&std::none_of(value.text.begin(),value.text.end(),[](unsigned char c){return c<32||c==127;});};
                         if(!validBone(bone))throw Failure(command,"invalid joint contents bone");
                         if(c.done()||c.peek().line!=command.line)throw Failure(command,"$jointcontents requires at least one flag");
                         constexpr std::uint32_t solid=1u,grate=8u,monster=0x02000000u,ladder=0x20000000u;
                         std::uint32_t addFlags=0,removeFlags=0;
-                        while(!c.done()&&c.peek().line==command.line){
-                            const auto token=argument();const auto flag=lower(token.text);
-                            if(flag=="grate"){addFlags|=grate;removeFlags|=solid;}
-                            else if(flag=="ladder")addFlags|=ladder;
-                            else if(flag=="solid")addFlags|=solid;
-                            else if(flag=="monster")addFlags|=monster;
-                            else if(flag=="notsolid")removeFlags|=solid;
-                            else throw Failure(token,"unsupported $jointcontents flag: "+token.text);
-                        }
+                        while(!c.done()&&c.peek().line==command.line){const auto token=argument();const auto flag=lower(token.text);if(flag=="grate"){addFlags|=grate;removeFlags|=solid;}else if(flag=="ladder")addFlags|=ladder;else if(flag=="solid")addFlags|=solid;else if(flag=="monster")addFlags|=monster;else if(flag=="notsolid")removeFlags|=solid;else throw Failure(token,"unsupported $jointcontents flag: "+token.text);}
                         const auto value=(solid|addFlags)&~removeFlags;
                         auto found=std::find_if(result.project.jointContents.begin(),result.project.jointContents.end(),[&](const auto& item){return lower(item.first)==lower(bone.text);});
-                        if(found==result.project.jointContents.end())result.project.jointContents.emplace_back(bone.text,value);
-                        else found->second=value;
+                        if(found==result.project.jointContents.end())result.project.jointContents.emplace_back(bone.text,value);else found->second=value;
                     } else if(kind=="$jointsurfaceprop") {
                         const auto bone=argument(),property=argument();
                         auto valid=[](const Token& value){return !value.text.empty()&&value.text.size()<=4096&&std::none_of(value.text.begin(),value.text.end(),[](unsigned char c){return c<32||c==127;});};

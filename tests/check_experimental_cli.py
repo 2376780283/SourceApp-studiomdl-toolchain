@@ -37,6 +37,16 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([sys.argv[1],'experimental-decompile',str(joint_built/'model.mdl'),str(joint_built/'model.vvd'),str(joint_built/'model.dx90.vtx'),str(joint_export)],check=True,capture_output=True)
     joint_export_qc=(joint_export/'model.qc').read_text()
     assert '$jointsurfaceprop "root" "rubber"' in joint_export_qc and '$jointsurfaceprop "child"' not in joint_export_qc
+    (joint_project/'model.qc').write_text(joint_qc+'$jointcontents root grate ladder\n')
+    contents_built=root/'jointcontents-built'
+    subprocess.run([sys.argv[1],'experimental-build',str(joint_project/'model.qc'),str(contents_built)],check=True,capture_output=True)
+    contents_mdl=(contents_built/'model.mdl').read_bytes();contents_bones=struct.unpack_from('<I',contents_mdl,160)[0]
+    assert struct.unpack_from('<I',contents_mdl,contents_bones+180)[0]==0x20000008
+    assert struct.unpack_from('<I',contents_mdl,contents_bones+216+180)[0]==0x20000008
+    contents_export=root/'jointcontents-export'
+    subprocess.run([sys.argv[1],'experimental-decompile',str(contents_built/'model.mdl'),str(contents_built/'model.vvd'),str(contents_built/'model.dx90.vtx'),str(contents_export)],check=True,capture_output=True)
+    contents_qc=(contents_export/'model.qc').read_text()
+    assert '$jointcontents "root" grate notsolid ladder' in contents_qc and '$jointcontents "child"' not in contents_qc
     subprocess.run([sys.argv[1],'check',str(project/'model.qc')],check=True)
     subprocess.run([sys.argv[1],'experimental-build',str(project/'model.qc'),str(root/'rebuilt')],check=True)
     assert subprocess.run(decompile,capture_output=True).returncode==1

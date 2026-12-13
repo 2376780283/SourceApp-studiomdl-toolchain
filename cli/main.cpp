@@ -331,7 +331,13 @@ int main(int argc, char** argv) {
             if(!result.ok()) return 1;
             const auto& doc=result.document;
             if(doc.models.empty()) throw std::runtime_error("no body");
-            std::vector<model_toolchain::BindBoneProperties> properties(doc.models[0].geometry.bones.size(),{0,1,"default"});
+            std::vector<model_toolchain::BindBoneProperties> properties(doc.models[0].geometry.bones.size(),{0,doc.contents,doc.surfaceProperty});
+            auto depth=[&](std::size_t bone){std::size_t value=0;for(auto p=doc.models[0].geometry.bones[bone].parent;p>=0;p=doc.models[0].geometry.bones[static_cast<std::size_t>(p)].parent)++value;return value;};
+            std::vector<std::size_t> boneOrder(properties.size());for(std::size_t b=0;b<boneOrder.size();++b)boneOrder[b]=b;
+            std::stable_sort(boneOrder.begin(),boneOrder.end(),[&](auto a,auto b){return depth(a)<depth(b);});
+            std::vector<std::optional<std::uint32_t>> explicitContents(properties.size());
+            for(const auto& item:doc.jointContents){const auto found=std::find_if(doc.models[0].geometry.bones.begin(),doc.models[0].geometry.bones.end(),[&](const auto& bone){auto a=bone.name,b=item.first;for(auto& c:a)if(c>='A'&&c<='Z')c+=32;for(auto& c:b)if(c>='A'&&c<='Z')c+=32;return a==b;});if(found==doc.models[0].geometry.bones.end())throw std::runtime_error("joint contents bone not found");explicitContents[static_cast<std::size_t>(found-doc.models[0].geometry.bones.begin())]=item.second;}
+            for(const auto b:boneOrder){if(explicitContents[b])properties[b].contents=*explicitContents[b];else if(doc.models[0].geometry.bones[b].parent>=0)properties[b].contents=properties[static_cast<std::size_t>(doc.models[0].geometry.bones[b].parent)].contents;}
             for(const auto& property:doc.jointSurfaceProperties) {
                 const auto found=std::find_if(doc.models[0].geometry.bones.begin(),doc.models[0].geometry.bones.end(),[&](const auto& bone){auto a=bone.name,b=property.first;for(auto& c:a)if(c>='A'&&c<='Z')c+=32;for(auto& c:b)if(c>='A'&&c<='Z')c+=32;return a==b;});
                 if(found==doc.models[0].geometry.bones.end())throw std::runtime_error("joint surface property bone not found");

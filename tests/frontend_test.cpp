@@ -31,6 +31,11 @@ int main(int argc,char** argv) {
     put(base/"model.qc",qc+"$jointsurfaceprop root metal\n$jointsurfaceprop ROOT wood\n");
     const auto jointSurface=build_document(base/"model.qc");
     require(jointSurface.ok()&&jointSurface.document.jointSurfaceProperties.size()==1&&jointSurface.document.jointSurfaceProperties[0].second=="wood");
+    put(base/"model.qc",qc+"$jointcontents root grate ladder\n$jointcontents ROOT solid monster\n");
+    const auto jointContents=build_document(base/"model.qc");
+    require(jointContents.ok()&&jointContents.document.jointContents.size()==1&&jointContents.document.jointContents[0].second==0x02000001u);
+    put(base/"model.qc",qc+"$jointcontents root unknown\n");require(!build_document(base/"model.qc").ok());
+    put(base/"model.qc",qc+"$jointcontents root\n");require(!build_document(base/"model.qc").ok());
     put(base/"model.qc",qc+"$jointsurfaceprop missing metal\n");
     require(build_document(base/"model.qc").ok());
     put(base/"model.qc",qc+"$contents grate ladder monster\n");

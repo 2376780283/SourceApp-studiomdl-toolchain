@@ -8,7 +8,8 @@
     "$modelname": "single relative mdl output name",
     "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export",
     "$jointsurfaceprop": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
-    "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits and joint contents unsupported",
+    "$jointcontents": "controlled grate/ladder/solid/monster/notsolid bone overrides with parent contents inheritance, generated MDL bone records and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
+    "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits unsupported",
     "$cdmaterials": "ordered literal material directories",
     "$body": "named explicit SMD geometry; no blocks",
     "$attachment": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected",
@@ -273,12 +274,13 @@
       "name": "$contents",
       "reference_handler": "Cmd_Contents",
       "status": "controlled-subset",
-      "notes": "Model-level contents supports Source add/remove mask semantics for grate, ladder, solid, monster, and notsolid; other tokens and joint contents remain unsupported."
+      "notes": "Model-level contents supports Source add/remove mask semantics for grate, ladder, solid, monster, and notsolid; other tokens are rejected."
     },
     {
       "name": "$jointcontents",
       "reference_handler": "Cmd_JointContents",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Controlled contents tokens roundtrip via bone records with Source parent inheritance; repeated bone declarations use the last value and unknown bones/bits are rejected."
     },
     {
       "name": "$attachment",

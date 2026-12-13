@@ -45,6 +45,7 @@ def check(d):
         at = bo + i * 216
         need(text(at + r('<i', at)[0]) in (b'root', b'child'))
         need(r('<I', at + 160)[0] == 0x400)
+        need(r('<I', at + 180)[0] == 1)
     lookup = r('<I', 364)[0]
     need(d[lookup:lookup+2] == bytes([1, 0]))
     bodies, body = r('<2I', 232)

@@ -67,6 +67,7 @@ struct Input {
     throw std::runtime_error("PC string budget exceeded");
   }
 };
+std::string jointContentsToQc(std::uint32_t contents){constexpr std::uint32_t solid=1u,grate=8u,monster=0x02000000u,ladder=0x20000000u;if(contents&~(solid|grate|monster|ladder))throw std::runtime_error("PC joint contents unsupported");std::string result;if(contents&grate)result+="grate ";result+=(contents&solid)?"solid":"notsolid";if(contents&ladder)result+=" ladder";if(contents&monster)result+=" monster";return result;}
 } // namespace
 std::vector<ProjectTextFile>
 export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
@@ -112,8 +113,9 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   }
   bind.skeleton = {pose};
   bind.frames = 1;
-  std::vector<std::string> boneSurfaces;
-  for(std::size_t b=0;b<bones;++b){const auto at=bonebase+b*216;require(md.u(at+180)==1,"PC bone flags unsupported");const auto offset=md.count(at+176);boneSurfaces.push_back(md.text(checked_add(at,offset)));require(!boneSurfaces.back().empty(),"PC bone surface property missing");}
+  std::vector<std::string> boneSurfaces;std::vector<std::uint32_t> boneContents;
+  constexpr std::uint32_t supportedJointContents=1u|8u|0x02000000u|0x20000000u;
+  for(std::size_t b=0;b<bones;++b){const auto at=bonebase+b*216;require(md.u(at+152)==0x400u,"PC bone flags unsupported");const auto offset=md.count(at+176);boneSurfaces.push_back(md.text(checked_add(at,offset)));require(!boneSurfaces.back().empty(),"PC bone surface property missing");const auto contents=md.u(at+180);require((contents&~supportedJointContents)==0,"PC bone contents unsupported");boneContents.push_back(contents);}
   auto prepared = prepare_bind_pose(bind);
   for (std::size_t b = 0; b < bones; ++b) {
     auto at = bonebase + b * 216;
@@ -166,7 +168,7 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   const auto surfacePropertyOffset=md.count(308,group.mdl.size());
   const auto surfaceProperty=md.text(surfacePropertyOffset);
   auto recoveredMaterials=std::string("$surfaceprop ")+qcString(surfaceProperty)+"\n";
-  for(std::size_t b=0;b<bones;++b){const auto parent=bind.bones[b].parent;const auto inherited=parent<0?surfaceProperty:boneSurfaces[static_cast<std::size_t>(parent)];if(boneSurfaces[b]!=inherited)appendQc(recoveredMaterials,"$jointsurfaceprop "+qcString(bind.bones[b].name)+" "+qcString(boneSurfaces[b])+"\n");}
+  for(std::size_t b=0;b<bones;++b){const auto parent=bind.bones[b].parent;const auto inherited=parent<0?surfaceProperty:boneSurfaces[static_cast<std::size_t>(parent)];if(boneSurfaces[b]!=inherited)appendQc(recoveredMaterials,"$jointsurfaceprop "+qcString(bind.bones[b].name)+" "+qcString(boneSurfaces[b])+"\n");const auto inheritedContents=parent<0?md.u(296):boneContents[static_cast<std::size_t>(parent)];if(boneContents[b]!=inheritedContents)appendQc(recoveredMaterials,"$jointcontents "+qcString(bind.bones[b].name)+" "+jointContentsToQc(boneContents[b])+"\n");}
   // CSGO hitboxes may use capsule extensions absent from the legacy layout.
   emit_attachment_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});
   if(!csgo49)emit_hitbox_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});
