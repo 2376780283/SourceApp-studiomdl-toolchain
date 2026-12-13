@@ -9,7 +9,7 @@
     "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export",
     "$jointsurfaceprop": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
     "$jointcontents": "controlled grate/ladder/solid/monster/notsolid bone overrides with parent contents inheritance, generated MDL bone records and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
-    "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits unsupported",
+    "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits rejected",
     "$cdmaterials": "ordered literal material directories",
     "$body": "named explicit SMD geometry; no blocks",
     "$attachment": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected",
@@ -262,7 +262,8 @@
     {
       "name": "$surfaceprop",
       "reference_handler": "Cmd_SurfaceProp",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Model surface property roundtrips through the experimental MDL profile and supported project exports."
     },
     {
       "name": "$jointsurfaceprop",

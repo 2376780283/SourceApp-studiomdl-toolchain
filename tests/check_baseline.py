@@ -10,7 +10,7 @@ reference = re.findall(r'^\s*\{\s*"(\$[^" ]+)"\s*,\s*(\w+)\s*\}', table, re.M)
 capabilities = json.loads((root / 'spec/capabilities.json').read_text())
 assert [(x['name'], x['reference_handler']) for x in capabilities['commands']] == reference
 assert len(reference) == 94
-controlled = {'$jointsurfaceprop','$jointcontents','$contents'}
+controlled = {'$surfaceprop','$jointsurfaceprop','$jointcontents','$contents'}
 assert all(x['status'] == ('controlled-subset' if x['name'] in controlled else 'unimplemented') for x in capabilities['commands'])
 assert capabilities['status'] == 'experimental-subsets'
 assert capabilities['command_status_scope'] == 'complete-reference-semantics'

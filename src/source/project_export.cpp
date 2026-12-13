@@ -60,7 +60,8 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     constexpr std::uint32_t supportedJointContents=1u|8u|0x02000000u|0x20000000u;
     for(std::size_t b=0;b<recovered.models.front().geometry.bones.size();++b) {
         const auto owner=boneBase+b*216;
-        if(read_u32(group.mdl,owner+152)!=0x400u)
+        const auto boneFlags=read_u32(group.mdl,owner+160);
+        if((boneFlags&~0x003fff1fu)!=0||!(boneFlags&0x400u))
             throw std::runtime_error("project export unsupported bone properties");
         const auto contents=read_u32(group.mdl,owner+180);
         if(contents&~supportedJointContents)throw std::runtime_error("project export unsupported bone contents");

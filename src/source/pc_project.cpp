@@ -15,7 +15,7 @@
 #include <stdexcept>
 namespace model_toolchain {
 namespace {
-void require(bool ok, const char *message) {
+void require(bool ok, const std::string &message) {
   if (!ok)
     throw std::runtime_error(message);
 }
@@ -115,7 +115,7 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   bind.frames = 1;
   std::vector<std::string> boneSurfaces;std::vector<std::uint32_t> boneContents;
   constexpr std::uint32_t supportedJointContents=1u|8u|0x02000000u|0x20000000u;
-  for(std::size_t b=0;b<bones;++b){const auto at=bonebase+b*216;require(md.u(at+152)==0x400u,"PC bone flags unsupported");const auto offset=md.count(at+176);boneSurfaces.push_back(md.text(checked_add(at,offset)));require(!boneSurfaces.back().empty(),"PC bone surface property missing");const auto contents=md.u(at+180);require((contents&~supportedJointContents)==0,"PC bone contents unsupported");boneContents.push_back(contents);}
+  for(std::size_t b=0;b<bones;++b){const auto at=bonebase+b*216;require((md.u(at+160)&~0x003fff1fu)==0,"PC bone flags unsupported: "+std::to_string(md.u(at+160)));const auto offset=md.count(at+176);boneSurfaces.push_back(md.text(checked_add(at,offset)));require(!boneSurfaces.back().empty(),"PC bone surface property missing");const auto contents=md.u(at+180);require((contents&~supportedJointContents)==0,"PC bone contents unsupported");boneContents.push_back(contents);}
   auto prepared = prepare_bind_pose(bind);
   for (std::size_t b = 0; b < bones; ++b) {
     auto at = bonebase + b * 216;
