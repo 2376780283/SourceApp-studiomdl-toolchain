@@ -23,6 +23,8 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
     if (!checked.ok()) return result;
     result.document.modelName = checked.project.modelName;
     result.document.surfaceProperty = checked.project.surfaceProperty;
+    result.document.jointSurfaceProperties = checked.project.jointSurfaceProperties;
+    result.document.jointContents = checked.project.jointContents;
     result.document.headerFlags = checked.project.headerFlags;
     result.document.contents = checked.project.contents;
     result.document.poseParameters = checked.project.poseParameters;

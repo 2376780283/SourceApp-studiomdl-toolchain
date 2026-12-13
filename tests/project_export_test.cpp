@@ -14,7 +14,7 @@ int main(int argc,char** argv) {
     try {
         const auto source=build_document(std::filesystem::path(argv[1])/"two-bone/model.qc");
         if(!source.ok())throw std::runtime_error("source fixture");
-        auto doc=source.document;doc.surfaceProperty="metal";doc.contents=0x22000008u;doc.materials={{"models/test/"},{""}};doc.sequences[0].loop=true;doc.sequences[0].fps=24;
+        auto doc=source.document;doc.surfaceProperty="metal";doc.contents=0x22000008u;doc.jointSurfaceProperties={{"root","metal"},{"child","rubber"}};doc.materials={{"models/test/"},{""}};doc.sequences[0].loop=true;doc.sequences[0].fps=24;
         auto second=doc.sequences[0];second.name="second clip";second.fps=59.94;second.loop=false;doc.sequences.push_back(second);
         auto body=doc.models[0];body.name="second body";doc.models.push_back(body);
         doc.bodyGroups.push_back({"second body",{{false,1}}});
@@ -22,11 +22,19 @@ int main(int argc,char** argv) {
         const std::vector<BindBoneProperties> props(2,{0,1,"default"});
         const auto original=write_experimental_animated_group(doc,props,meta,true,2);
         if(read_u32(original.mdl,296)!=doc.contents)throw std::runtime_error("MDL contents field differs");
+        const auto boneBase=read_u32(original.mdl,160);
+        if(read_u32(original.mdl,boneBase+180)!=1||read_u32(original.mdl,boneBase+216+180)!=1)
+            throw std::runtime_error("MDL bone properties flags differ");
+        auto readText=[&](std::size_t owner){std::string text;auto at=owner+read_u32(original.mdl,owner+176);while(original.mdl.at(at))text+=char(original.mdl[at++]);return text;};
+        if(readText(boneBase)!="metal"||readText(boneBase+216)!="rubber")throw std::runtime_error("MDL joint surface properties differ");
         const auto files=export_experimental_project(original);
         const auto customQc=std::find_if(files.begin(),files.end(),[](const auto& file){return file.name=="model.qc";});
-        if(customQc==files.end()||customQc->text.find(std::string("$surfaceprop ")+char(34)+"metal"+char(34)+"\n")==std::string::npos||
-           customQc->text.find("$contents grate notsolid ladder monster\n")==std::string::npos)
-            throw std::runtime_error("custom model properties not recovered");
+        if(customQc==files.end())throw std::runtime_error("custom QC absent");
+        if(customQc->text.find(std::string("$surfaceprop ")+char(34)+"metal"+char(34)+"\n")==std::string::npos||
+           customQc->text.find("$contents grate notsolid ladder monster\n")==std::string::npos||
+           customQc->text.find("$jointsurfaceprop \"root\" \"metal\"\n")!=std::string::npos||
+           customQc->text.find("$jointsurfaceprop \"child\" \"rubber\"\n")==std::string::npos)
+            throw std::runtime_error(std::string("custom model properties not recovered: ")+customQc->text.substr(0,300));
         bool rejected=false;
         std::size_t total=0;for(const auto& file:files)total+=file.text.size();
         export_experimental_project(original,total);
@@ -50,7 +58,7 @@ int main(int argc,char** argv) {
         const auto built=build_document(destination/"model.qc");
         if(!built.ok()||built.document.modelName!=meta.name||built.document.materials.size()!=2||built.document.materials[1].path!=""||built.document.models.size()!=2||
            built.document.sequences.size()!=2||built.document.sequences[1].name!="second clip"||built.document.sequences[1].fps!=static_cast<double>(59.94f)||
-           built.document.materials[0].path!="models/test/"||built.document.surfaceProperty!="metal"||built.document.contents!=doc.contents||!built.document.sequences[0].loop||built.document.sequences[0].fps!=24)
+           built.document.materials[0].path!="models/test/"||built.document.surfaceProperty!="metal"||built.document.contents!=doc.contents||built.document.jointSurfaceProperties.size()!=1||built.document.jointSurfaceProperties[0]!=std::make_pair(std::string("child"),std::string("rubber"))||!built.document.sequences[0].loop||built.document.sequences[0].fps!=24)
             throw std::runtime_error("exported QC differs");
         const auto rebuilt=write_experimental_animated_group(built.document,props,meta,true,2);
         if(read_u32(rebuilt.mdl,296)!=doc.contents)throw std::runtime_error("contents rebuild differs");

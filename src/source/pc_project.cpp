@@ -112,6 +112,8 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   }
   bind.skeleton = {pose};
   bind.frames = 1;
+  std::vector<std::string> boneSurfaces;
+  for(std::size_t b=0;b<bones;++b){const auto at=bonebase+b*216;require(md.u(at+180)==1,"PC bone flags unsupported");const auto offset=md.count(at+176);boneSurfaces.push_back(md.text(checked_add(at,offset)));require(!boneSurfaces.back().empty(),"PC bone surface property missing");}
   auto prepared = prepare_bind_pose(bind);
   for (std::size_t b = 0; b < bones; ++b) {
     auto at = bonebase + b * 216;
@@ -164,6 +166,7 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   const auto surfacePropertyOffset=md.count(308,group.mdl.size());
   const auto surfaceProperty=md.text(surfacePropertyOffset);
   auto recoveredMaterials=std::string("$surfaceprop ")+qcString(surfaceProperty)+"\n";
+  for(std::size_t b=0;b<bones;++b){const auto parent=bind.bones[b].parent;const auto inherited=parent<0?surfaceProperty:boneSurfaces[static_cast<std::size_t>(parent)];if(boneSurfaces[b]!=inherited)appendQc(recoveredMaterials,"$jointsurfaceprop "+qcString(bind.bones[b].name)+" "+qcString(boneSurfaces[b])+"\n");}
   // CSGO hitboxes may use capsule extensions absent from the legacy layout.
   emit_attachment_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});
   if(!csgo49)emit_hitbox_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});

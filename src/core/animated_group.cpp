@@ -66,11 +66,31 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
         }
     }
     const auto& bind=document.models.front().geometry;
-    const auto prepared=prepare_bind_model(document,SmdUvPolicy::FlipV,properties);
+    if(properties.size()!=bind.bones.size())throw std::runtime_error("MDL bone properties count differs");
+    auto resolvedProperties=properties;
+    auto foldedBone=[](std::string value){for(auto& c:value)if(c>='A'&&c<='Z')c+=32;return value;};
+    std::vector<std::optional<std::string>> explicitSurface(bind.bones.size());
+    std::vector<std::optional<std::uint32_t>> explicitContents(bind.bones.size());
+    for(const auto& content:document.jointContents){
+        const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(content.first);});
+        if(found==bind.bones.end())throw std::runtime_error("joint contents bone not found");
+        explicitContents[static_cast<std::size_t>(found-bind.bones.begin())]=content.second;
+    }
+    for(const auto& property:document.jointSurfaceProperties){
+        const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(property.first);});
+        if(found==bind.bones.end())throw std::runtime_error("joint surface property bone not found");
+        explicitSurface[static_cast<std::size_t>(found-bind.bones.begin())]=property.second;
+    }
+    for(std::size_t b=0;b<resolvedProperties.size();++b){
+        const auto inherited=explicitSurface[b]?*explicitSurface[b]:(bind.bones[b].parent>=0?resolvedProperties[static_cast<std::size_t>(bind.bones[b].parent)].surfaceProperty:document.surfaceProperty);
+        resolvedProperties[b].surfaceProperty=inherited;
+        resolvedProperties[b].contents=explicitContents[b]?*explicitContents[b]:(bind.bones[b].parent>=0?resolvedProperties[static_cast<std::size_t>(bind.bones[b].parent)].contents:document.contents);
+    }
+    const auto prepared=prepare_bind_model(document,SmdUvPolicy::FlipV,resolvedProperties);
     ExperimentalBindGroup result;
     auto containerMetadata=metadata;
     containerMetadata.surfaceProperty=document.surfaceProperty;
-    result.mdl=write_mdl49_bind_container(bind,prepared,properties,containerMetadata,budget);
+    result.mdl=write_mdl49_bind_container(bind,prepared,resolvedProperties,containerMetadata,budget);
     const auto block=write_animation_block(bind,document.sequences,result.mdl.size(),budget-result.mdl.size());
     const auto old=result.mdl.size();
     result.mdl.insert(result.mdl.end(),block.bytes.begin(),block.bytes.end());

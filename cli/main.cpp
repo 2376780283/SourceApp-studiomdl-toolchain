@@ -332,6 +332,11 @@ int main(int argc, char** argv) {
             const auto& doc=result.document;
             if(doc.models.empty()) throw std::runtime_error("no body");
             std::vector<model_toolchain::BindBoneProperties> properties(doc.models[0].geometry.bones.size(),{0,1,"default"});
+            for(const auto& property:doc.jointSurfaceProperties) {
+                const auto found=std::find_if(doc.models[0].geometry.bones.begin(),doc.models[0].geometry.bones.end(),[&](const auto& bone){auto a=bone.name,b=property.first;for(auto& c:a)if(c>='A'&&c<='Z')c+=32;for(auto& c:b)if(c>='A'&&c<='Z')c+=32;return a==b;});
+                if(found==doc.models[0].geometry.bones.end())throw std::runtime_error("joint surface property bone not found");
+                properties[static_cast<std::size_t>(found-doc.models[0].geometry.bones.begin())].surfaceProperty=property.second;
+            }
             std::vector<std::string> directories;
             for(const auto& path:doc.materials) directories.push_back(path.path);
             model_toolchain::BindContainerMetadata meta{doc.modelName,"default",directories,0,model_toolchain::MdlModelProfile::Legacy148};

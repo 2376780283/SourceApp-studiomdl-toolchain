@@ -1,5 +1,6 @@
 """Host experimental publication and failure contracts; not engine acceptance."""
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -22,6 +23,20 @@ with tempfile.TemporaryDirectory() as tmp:
     sources={p.name:p.read_bytes() for p in project.iterdir()}
     assert set(sources)=={'model.qc','body_0.smd','animation_0.smd'}
     assert b'fps 30' in sources['model.qc'] and sources['body_0.smd'].startswith(b'version 1\n')
+    joint_project=root/'joint-project';shutil.copytree(pathlib.Path(sys.argv[2])/'two-bone',joint_project)
+    joint_qc=(joint_project/'model.qc').read_text()+'\n$surfaceprop metal\n$jointsurfaceprop root rubber\n'
+    (joint_project/'model.qc').write_text(joint_qc)
+    joint_built=root/'joint-built'
+    subprocess.run([sys.argv[1],'experimental-build',str(joint_project/'model.qc'),str(joint_built)],check=True,capture_output=True)
+    joint_mdl=(joint_built/'model.mdl').read_bytes();joint_bones=struct.unpack_from('<I',joint_mdl,160)[0]
+    root_surface=joint_bones+struct.unpack_from('<I',joint_mdl,joint_bones+176)[0]
+    child_surface=joint_bones+216+struct.unpack_from('<I',joint_mdl,joint_bones+216+176)[0]
+    assert joint_mdl[root_surface:joint_mdl.index(0,root_surface)]==b'rubber'
+    assert joint_mdl[child_surface:joint_mdl.index(0,child_surface)]==b'rubber'
+    joint_export=root/'joint-export'
+    subprocess.run([sys.argv[1],'experimental-decompile',str(joint_built/'model.mdl'),str(joint_built/'model.vvd'),str(joint_built/'model.dx90.vtx'),str(joint_export)],check=True,capture_output=True)
+    joint_export_qc=(joint_export/'model.qc').read_text()
+    assert '$jointsurfaceprop "root" "rubber"' in joint_export_qc and '$jointsurfaceprop "child"' not in joint_export_qc
     subprocess.run([sys.argv[1],'check',str(project/'model.qc')],check=True)
     subprocess.run([sys.argv[1],'experimental-build',str(project/'model.qc'),str(root/'rebuilt')],check=True)
     assert subprocess.run(decompile,capture_output=True).returncode==1
@@ -32,7 +47,6 @@ with tempfile.TemporaryDirectory() as tmp:
     assert subprocess.run([sys.argv[1],'experimental-decompile',str(bad),str(output/'model.vvd'),str(output/'model.dx90.vtx'),str(rejected)],capture_output=True).returncode==1
     assert not rejected.exists()
     # Independent offset/bit oracle from studio.h; not the production flag table.
-    import shutil
     flag_project=root/'flags';shutil.copytree(pathlib.Path(sys.argv[2])/'two-bone',flag_project)
     original=(flag_project/'model.qc').read_text()
     bits={'$opaque':4,'$mostlyopaque':8,'$obsolete':512,'$noforcedfade':2048,

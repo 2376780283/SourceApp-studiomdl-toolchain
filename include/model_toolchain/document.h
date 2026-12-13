@@ -20,6 +20,8 @@ struct ModelDocument {
         std::vector<Movement> movements;
     };
     std::string modelName, surfaceProperty="default";
+    std::vector<std::pair<std::string,std::string>> jointSurfaceProperties;
+    std::vector<std::pair<std::string,std::uint32_t>> jointContents;
     std::uint32_t headerFlags = 0, contents = 1;
     QcHeaderMetadata headerMetadata;
     std::vector<MaterialSearch> materials;

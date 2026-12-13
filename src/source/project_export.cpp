@@ -55,10 +55,27 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     if(surfaceProperty.empty()||surfaceProperty.size()>4096||std::any_of(surfaceProperty.begin(),surfaceProperty.end(),[](unsigned char c){return c<32||c==127;}))
         throw std::runtime_error("project export invalid surface property");
     const auto boneBase=read_u32(group.mdl,160);
+    std::vector<std::pair<std::string,std::string>> jointSurfaceProperties;
+    std::vector<std::pair<std::string,std::uint32_t>> jointContents;
+    constexpr std::uint32_t supportedContents=1u|8u|0x02000000u|0x20000000u;
     for(std::size_t b=0;b<recovered.models.front().geometry.bones.size();++b) {
         const auto owner=boneBase+b*216;
-        if(read_u32(group.mdl,owner+180)!=1||textAt(checked_add(owner,read_u32(group.mdl,owner+176)))!="default")
+        if(read_u32(group.mdl,owner+180)!=1)
             throw std::runtime_error("project export unsupported bone properties");
+        const auto contents=read_u32(group.mdl,owner+208);
+        if(contents&~supportedContents)throw std::runtime_error("project export unsupported bone contents");
+        const auto parentContents=recovered.models.front().geometry.bones[b].parent<0?read_u32(group.mdl,296):read_u32(group.mdl,boneBase+static_cast<std::size_t>(recovered.models.front().geometry.bones[b].parent)*216+208);
+        if(contents!=parentContents)jointContents.emplace_back(recovered.models.front().geometry.bones[b].name,contents);
+        const auto surface=textAt(checked_add(owner,read_u32(group.mdl,owner+176)));
+        if(surface.empty()||surface.size()>4096)throw std::runtime_error("project export invalid bone surface property");
+        const auto parent=recovered.models.front().geometry.bones[b].parent;
+        std::string inherited=surfaceProperty;
+        for(auto ancestor=parent;ancestor>=0;ancestor=recovered.models.front().geometry.bones[static_cast<std::size_t>(ancestor)].parent){
+            const auto ancestorOwner=boneBase+static_cast<std::size_t>(ancestor)*216;
+            const auto ancestorSurface=textAt(checked_add(ancestorOwner,read_u32(group.mdl,ancestorOwner+176)));
+            if(ancestorSurface!=surfaceProperty){inherited=ancestorSurface;break;}
+        }
+        if(surface!=inherited)jointSurfaceProperties.emplace_back(recovered.models.front().geometry.bones[b].name,surface);
     }
     auto document=unrotate_document_z90(recovered);
     for(auto& model:document.models)for(auto& v:model.geometry.vertices)v.v=1-v.v;
@@ -77,7 +94,9 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     };
     appendQc("$modelname "+quote(modelName)+"\n");
     appendQc("$surfaceprop "+quote(surfaceProperty)+"\n");
+    for(const auto& [bone,surface]:jointSurfaceProperties)appendQc("$jointsurfaceprop "+quote(bone)+" "+quote(surface)+"\n");
     appendQc("$contents "+contentsToQc(read_u32(group.mdl,296))+"\n");
+    for(const auto& [bone,contents]:jointContents)appendQc("$jointcontents "+quote(bone)+" "+contentsToQc(contents)+"\n");
     for(const auto& pose:read_pose_parameters(group.mdl)){std::ostringstream line;line.imbue(std::locale::classic());line<<std::setprecision(17)<<"$poseparameter "<<quote(pose.name)<<' '<<pose.start<<' '<<pose.end;if(pose.looping)line<<" loop "<<pose.loop;appendQc(line.str()+"\n");}
     const auto nodes=read_u32(group.mdl,248),nodeNames=read_u32(group.mdl,256),routes=read_u32(group.mdl,252);
     for(std::size_t i=0;i<nodes;++i)appendQc("$toolchain_node "+quote(textAt(read_u32(group.mdl,nodeNames+i*4)))+"\n");

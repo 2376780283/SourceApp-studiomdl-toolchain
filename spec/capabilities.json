@@ -6,7 +6,8 @@
   "command_status_scope": "complete-reference-semantics",
   "experimental_qc_subsets": {
     "$modelname": "single relative mdl output name",
-    "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export; joint properties unsupported",
+    "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export",
+    "$jointsurfaceprop": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
     "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits and joint contents unsupported",
     "$cdmaterials": "ordered literal material directories",
     "$body": "named explicit SMD geometry; no blocks",
@@ -265,7 +266,8 @@
     {
       "name": "$jointsurfaceprop",
       "reference_handler": "Cmd_JointSurfaceProp",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Bone-name property overrides roundtrip through the generated MDL profile; unknown bone names and unsupported bone flags/contents are rejected."
     },
     {
       "name": "$contents",

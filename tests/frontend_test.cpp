@@ -28,6 +28,11 @@ int main(int argc,char** argv) {
     put(base/"model.qc",qc);
     auto doc=build_document(base/"model.qc"); require(doc.ok());
     require(doc.document.sequences[0].fps==24 && doc.document.sequences[0].loop);
+    put(base/"model.qc",qc+"$jointsurfaceprop root metal\n$jointsurfaceprop ROOT wood\n");
+    const auto jointSurface=build_document(base/"model.qc");
+    require(jointSurface.ok()&&jointSurface.document.jointSurfaceProperties.size()==1&&jointSurface.document.jointSurfaceProperties[0].second=="wood");
+    put(base/"model.qc",qc+"$jointsurfaceprop missing metal\n");
+    require(build_document(base/"model.qc").ok());
     put(base/"model.qc",qc+"$contents grate ladder monster\n");
     const auto grateContents=build_document(base/"model.qc");
     require(grateContents.ok()&&grateContents.document.contents==0x22000008u);
