@@ -1,0 +1,544 @@
+{
+  "schema": 1,
+  "profile": "source49-baseline-v1",
+  "status": "experimental-subsets",
+  "qualification_status": "not-externally-qualified",
+  "command_status_scope": "complete-reference-semantics",
+  "experimental_qc_subsets": {
+    "$modelname": "single relative mdl output name",
+    "$cdmaterials": "ordered literal material directories",
+    "$body": "named explicit SMD geometry; no blocks",
+    "$attachment": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected",
+    "$hbox": "explicit legacy bone-local AABB, declaration-time scale, final rename lookup, ancestor usage flags and sampled animation bounds; generated/PC48 QC recovery and SDK2013",
+    "$hboxset": "ordered named sets including empty sets, implicit default for initial hbox; max 32 sets/128 boxes per set; no automatic generation or CSGO capsules",
+    "$texturegroup": "one rectangular group; ordered identity-plus-replacement skin families, explicit path identity, max 256 families/65536 expanded entries; QC recovery and SDK2013 preservation",
+    "$bodygroup": "ordered explicit SMD studio/blank choices; 32 per group, 128 aggregate models, signed-int body base; generated MDL/VTX and QC recovery; no studio options/flex",
+    "$animation": "named explicit SMD, shared reference mutation, frame ranges, ordered compress/numframes/noanimation/lineardelta/splinedelta/subtract/presubtract/derivative/weightlist/match; walkframe LX/LY/LZ/LZR with optional LM and explicit loop, Z-yaw midpoint turn disambiguation and cumulative rotated path segments, piecewise movement write/read and baked local-pose recovery with experimental toolchain_movement records; global engine-axis LX/LY/LZ with motionrollback (default 0.2 seconds), translation/yaw walkalign/walkalignto using earlier absolute references; fixuploop smoothing, pre-extraction rotateto, world-space translation/rotation-axis align/alignbone and alignto/alignboneto, singular rotation axes rejected; explicit-world-target counterrotateto and signed-window matchblend with loop wrapping for absolute animations; fixed-reference worldspaceblend world rotations and child posweight positions; worldspaceblendloop local-pose cycle sampling with nonnegative phase; world-space operations reject Delta references; counterrotate from compatible earlier body bind and declaration rotation; global X/Y/Z/XR/YR/ZR root first-frame channel locking in engine coordinates before ordered commands, absolute only; startloop movement with unchanged path frame domain; loop closure/startloop/fudgeloop; dense frames, bounded translation motion extraction; no full motion/IK/blends",
+    "$sequence": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; no multidimensional blend/layers/IK",
+    "$weightlist": "bounded named [0,1] bone weights, separate posweight and inherited descendants; final sequence mask recovery",
+    "$poseparameter": "up to 24 explicit case-insensitive unique names; optional start/end default zero, ordered finite range, wrap or positive loop; 20-byte descriptors, posecycle named lookup/implicit zero-range creation with sequence flag/index, strict generated recovery and SDK preservation; no blend inference yet",
+    "$cmdlist": "up to 128 earlier named lists of supported ordered animation commands; nested copy at parse time, combined command budget 128; no conditions or unsupported commands",
+    "$calctransitions": "ordered multi-pass next-hop graph completion over up to 128 case-insensitive named nodes; recovered graph preserved explicitly",
+    "$skiptransition": "up to 10 same-line nodes; remove all directed pair routes after graph completion, bounded accumulated skips",
+    "$motionrollback": "declaration-time default for later animation sources, bounded [0,5000] seconds; per-animation override; absolute translation-only global extraction",
+    "$defaultweightlist": "global default mask resolved before processing, named lists inherit explicit descendant defaults",
+    "$hierarchy": "existing bones only, world-preserving per-frame reparent; cycles rejected",
+    "$heirarchy": "original alias of hierarchy",
+    "$insertbone": "matches reference disabled insertion: subparent ignored, existing child reparented",
+    "$maxeyedeflection": "[0,180] degrees to bounded scalar-only PC hdr2 cosine; QC inverse recovery",
+    "$scale": "positive source-load scale; first canonical source load wins",
+    "$origin": "per-source root translation and optional yaw; baked recovery",
+    "$upaxis": "per-source explicit x/-x/y/-y/z/-z root rotation; baked recovery",
+    "$renamebone": "ordered case-insensitive first-match source rename; reject collisions",
+    "$eyeposition": "finite triple mapped to header (-y,x,z)",
+    "$illumposition": "finite triple without bone attachment; header (-y,x,z)",
+    "$bbox": "ordered finite hull bounds in header coordinates",
+    "$cbox": "ordered finite view bounds in header coordinates"
+  },
+  "experimental_auxiliary_syntax": {
+    "$toolchain_node": "experimental recovered transition node order; not a reference QC command",
+    "$toolchain_route": "experimental complete recovered next-hop matrix, one-based endpoints and zero for no route; cannot combine with graph calculation/skips",
+    "$include": "bounded scripts with explicit ordered content roots and resolved dependency edges; no glob/gameinfo",
+    "$definevariable": "case-insensitive first-prefix-match unquoted token substitution; shared include state",
+    "$definemacro": "bounded parameterized token bodies with explicit double-backslash continuation; no complete Source preprocessing"
+  },
+  "business_domains": {
+    "partial": [
+      "project-script",
+      "base-mesh",
+      "bones",
+      "base-animation",
+      "advanced-animation",
+      "output-optimization",
+      "reports-diagnostics"
+    ],
+    "fully_accepted": []
+  },
+  "commands": [
+    {
+      "name": "$cd",
+      "reference_handler": "Cmd_CD",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$modelname",
+      "reference_handler": "Cmd_Modelname",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$cdmaterials",
+      "reference_handler": "Cmd_CDMaterials",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$pushd",
+      "reference_handler": "Cmd_Pushd",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$popd",
+      "reference_handler": "Cmd_Popd",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$scale",
+      "reference_handler": "Cmd_ScaleUp",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$root",
+      "reference_handler": "Cmd_Root",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$controller",
+      "reference_handler": "Cmd_Controller",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$screenalign",
+      "reference_handler": "Cmd_ScreenAlign",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$model",
+      "reference_handler": "Cmd_Model",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$collisionmodel",
+      "reference_handler": "Cmd_CollisionModel",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$collisionjoints",
+      "reference_handler": "Cmd_CollisionJoints",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$collisiontext",
+      "reference_handler": "Cmd_CollisionText",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$body",
+      "reference_handler": "Cmd_Body",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$bodygroup",
+      "reference_handler": "Cmd_Bodygroup",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$animation",
+      "reference_handler": "Cmd_Animation",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$autocenter",
+      "reference_handler": "Cmd_Autocenter",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$sequence",
+      "reference_handler": "Cmd_Sequence",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$append",
+      "reference_handler": "Cmd_Append",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$prepend",
+      "reference_handler": "Cmd_Prepend",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$continue",
+      "reference_handler": "Cmd_Continue",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$declaresequence",
+      "reference_handler": "Cmd_DeclareSequence",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$declareanimation",
+      "reference_handler": "Cmd_DeclareAnimation",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$cmdlist",
+      "reference_handler": "Cmd_Cmdlist",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$animblocksize",
+      "reference_handler": "Cmd_AnimBlockSize",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$weightlist",
+      "reference_handler": "Cmd_Weightlist",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$defaultweightlist",
+      "reference_handler": "Cmd_DefaultWeightlist",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$ikchain",
+      "reference_handler": "Cmd_IKChain",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$ikautoplaylock",
+      "reference_handler": "Cmd_IKAutoplayLock",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$eyeposition",
+      "reference_handler": "Cmd_Eyeposition",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$illumposition",
+      "reference_handler": "Cmd_Illumposition",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$origin",
+      "reference_handler": "Cmd_Origin",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$upaxis",
+      "reference_handler": "Cmd_UpAxis",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$bbox",
+      "reference_handler": "Cmd_BBox",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$cbox",
+      "reference_handler": "Cmd_CBox",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$gamma",
+      "reference_handler": "Cmd_Gamma",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$texturegroup",
+      "reference_handler": "Cmd_TextureGroup",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$hgroup",
+      "reference_handler": "Cmd_Hitgroup",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$hbox",
+      "reference_handler": "Cmd_Hitbox",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$hboxset",
+      "reference_handler": "Cmd_HitboxSet",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$surfaceprop",
+      "reference_handler": "Cmd_SurfaceProp",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$jointsurfaceprop",
+      "reference_handler": "Cmd_JointSurfaceProp",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$contents",
+      "reference_handler": "Cmd_Contents",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$jointcontents",
+      "reference_handler": "Cmd_JointContents",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$attachment",
+      "reference_handler": "Cmd_Attachment",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$bonemerge",
+      "reference_handler": "Cmd_BoneMerge",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$externaltextures",
+      "reference_handler": "Cmd_ExternalTextures",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$cliptotextures",
+      "reference_handler": "Cmd_ClipToTextures",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$renamebone",
+      "reference_handler": "Cmd_Renamebone",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$collapsebones",
+      "reference_handler": "Cmd_CollapseBones",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$collapsebonesaggressive",
+      "reference_handler": "Cmd_CollapseBonesAggressive",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$alwayscollapse",
+      "reference_handler": "Cmd_AlwaysCollapse",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$proceduralbones",
+      "reference_handler": "Load_ProceduralBones",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$skiptransition",
+      "reference_handler": "Cmd_Skiptransition",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$calctransitions",
+      "reference_handler": "Cmd_CalcTransitions",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$staticprop",
+      "reference_handler": "Cmd_StaticProp",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$zbrush",
+      "reference_handler": "Cmd_ZBrush",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$realignbones",
+      "reference_handler": "Cmd_RealignBones",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$forcerealign",
+      "reference_handler": "Cmd_ForceRealign",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$lod",
+      "reference_handler": "Cmd_BaseLOD",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$shadowlod",
+      "reference_handler": "Cmd_ShadowLOD",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$poseparameter",
+      "reference_handler": "Cmd_PoseParameter",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$heirarchy",
+      "reference_handler": "Cmd_ForcedHierarchy",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$hierarchy",
+      "reference_handler": "Cmd_ForcedHierarchy",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$insertbone",
+      "reference_handler": "Cmd_InsertHierarchy",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$limitrotation",
+      "reference_handler": "Cmd_LimitRotation",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$definebone",
+      "reference_handler": "Cmd_DefineBone",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$jigglebone",
+      "reference_handler": "Cmd_JiggleBone",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$includemodel",
+      "reference_handler": "Cmd_IncludeModel",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$opaque",
+      "reference_handler": "Cmd_Opaque",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$mostlyopaque",
+      "reference_handler": "Cmd_TranslucentTwoPass",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$keyvalues",
+      "reference_handler": "Cmd_KeyValues",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$obsolete",
+      "reference_handler": "Cmd_Obsolete",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$renamematerial",
+      "reference_handler": "Cmd_RenameMaterial",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$fakevta",
+      "reference_handler": "Cmd_FakeVTA",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$noforcedfade",
+      "reference_handler": "Cmd_NoForcedFade",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$skipboneinbbox",
+      "reference_handler": "Cmd_SkipBoneInBBox",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$forcephonemecrossfade",
+      "reference_handler": "Cmd_ForcePhonemeCrossfade",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$lockbonelengths",
+      "reference_handler": "Cmd_LockBoneLengths",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$unlockdefinebones",
+      "reference_handler": "Cmd_UnlockDefineBones",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$constantdirectionallight",
+      "reference_handler": "Cmd_ConstDirectionalLight",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$minlod",
+      "reference_handler": "Cmd_MinLOD",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$allowrootlods",
+      "reference_handler": "Cmd_AllowRootLODs",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$bonesaveframe",
+      "reference_handler": "Cmd_BoneSaveFrame",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$ambientboost",
+      "reference_handler": "Cmd_AmbientBoost",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$centerbonesonverts",
+      "reference_handler": "Cmd_CenterBonesOnVerts",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$donotcastshadows",
+      "reference_handler": "Cmd_DoNotCastShadows",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$casttextureshadows",
+      "reference_handler": "Cmd_CastTextureShadows",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$motionrollback",
+      "reference_handler": "Cmd_MotionExtractionRollBack",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$sectionframes",
+      "reference_handler": "Cmd_SectionFrames",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$clampworldspace",
+      "reference_handler": "Cmd_ClampWorldspace",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$maxeyedeflection",
+      "reference_handler": "Cmd_MaxEyeDeflection",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$boneflexdriver",
+      "reference_handler": "Cmd_BoneFlexDriver",
+      "status": "unimplemented"
+    },
+    {
+      "name": "$checkuv",
+      "reference_handler": "Cmd_CheckUV",
+      "status": "unimplemented"
+    }
+  ],
+  "experimental_header_flags": [
+    "$opaque",
+    "$mostlyopaque",
+    "$obsolete",
+    "$noforcedfade",
+    "$forcephonemecrossfade",
+    "$ambientboost",
+    "$donotcastshadows",
+    "$casttextureshadows"
+  ],
+  "experimental_path_commands": {
+    "$cd": "once; project-root-relative source directory",
+    "$pushd": "source directory stack; depth <=32",
+    "$popd": "pop; bottom is no-op"
+  }
+}

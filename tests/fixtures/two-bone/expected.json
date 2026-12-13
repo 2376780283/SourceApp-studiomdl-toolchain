@@ -1,0 +1,11 @@
+{
+  "source_bones": 2,
+  "source_triangles": 1,
+  "unique_attribute_vertices": 3,
+  "frames": 1,
+  "materials": [
+    "test_material"
+  ],
+  "reference_compiler": "not-run",
+  "target_engine": "not-run"
+}
