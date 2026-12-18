@@ -127,6 +127,8 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
         if(cosine < -1||cosine > 1)throw std::runtime_error("invalid max eye deflection cosine");
         metadataLine("$maxeyedeflection",{std::acos(cosine)*180/std::acos(-1.0)});
     }
+    if(group.mdl.at(378))metadataLine("$allowrootlods",{static_cast<double>(group.mdl.at(378))});
+    if(flags&0x2000u)metadataLine("$constantdirectionallight",{group.mdl.at(376)/255.0});
     metadataLine("$eyeposition",{scalar(84),-scalar(80),scalar(88)});
     metadataLine("$illumposition",{scalar(96),-scalar(92),scalar(100)});
     for(const auto& bounds:std::vector<std::pair<const char*,std::size_t>>{{"$bbox",104},{"$cbox",128}}) {

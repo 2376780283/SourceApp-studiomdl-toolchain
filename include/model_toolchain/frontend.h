@@ -72,6 +72,7 @@ struct AnimationCommand {
 };
 struct ProjectDocument {
     std::filesystem::path entry;
+    bool checkNormalizedUvs = false;
     std::uint32_t headerFlags = 0;
     std::uint32_t contents = 1;
     QcHeaderMetadata headerMetadata;
@@ -84,6 +85,7 @@ struct ProjectDocument {
     std::vector<HitboxSet> hitboxSets;
     std::vector<Attachment> attachments;
     std::vector<std::string> boneMerges;
+    std::vector<std::pair<std::string,std::uint32_t>> boneSaveFrames;
     std::vector<std::pair<std::string,std::uint32_t>> screenAlignedBones;
     std::vector<std::pair<std::string,std::string>> boneRenames, boneHierarchy;
     struct Source {

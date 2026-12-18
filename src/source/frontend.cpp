@@ -444,6 +444,19 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         }
                         if(result.project.screenAlignedBones.size()>=128)throw Failure(command,"screenalign count budget exceeded");
                         result.project.screenAlignedBones.emplace_back(bone.text,flags);
+                    } else if(kind=="$bonesaveframe") {
+                        const auto bone=argument();
+                        if(bone.text.empty()||bone.text.size()>127)throw Failure(bone,"invalid bonesaveframe bone name");
+                        std::uint32_t mask=0;
+                        while(!c.done()&&c.peek().line==command.line){
+                            const auto option=lower(argument().text);
+                            if(option=="position")mask|=0x00200000u;
+                            else if(option=="rotation")mask|=0x00400000u;
+                            else throw Failure(command,"unsupported bonesaveframe option");
+                        }
+                        if(!mask)throw Failure(command,"bonesaveframe requires position and/or rotation");
+                        if(result.project.boneSaveFrames.size()>=128)throw Failure(command,"bonesaveframe count budget exceeded");
+                        result.project.boneSaveFrames.emplace_back(bone.text,mask);
                     } else if(kind=="$bonemerge") {
                         const auto bone=argument();
                         if(bone.text.empty()||bone.text.size()>127||std::any_of(bone.text.begin(),bone.text.end(),[](unsigned char c){return c<32||c==127;}))throw Failure(bone,"invalid bonemerge bone name");
@@ -453,6 +466,24 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         const auto from=argument(),to=argument();
                         if(result.project.boneRenames.size()>=128)throw Failure(command,"bone rename budget exceeded");
                         result.project.boneRenames.emplace_back(from.text,to.text);
+                    } else if(kind=="$checkuv") {
+                        bool normalized=false;
+                        while(!c.done()&&c.peek().line==command.line){
+                            const auto option=argument();
+                            if(lower(option.text)!="0to1")throw Failure(option,"experimental $checkuv supports only explicit 0to1");
+                            normalized=true;
+                        }
+                        if(!normalized)throw Failure(command,"experimental $checkuv requires explicit 0to1; all-check mode unsupported");
+                        result.project.checkNormalizedUvs=true;
+                    } else if(kind=="$allowrootlods") {
+                        const auto value=number(argument());
+                        if(value<0||value>255||std::floor(value)!=value)throw Failure(command,"experimental allowed root LOD count must be an integer in [0,255]");
+                        result.project.headerMetadata.allowedRootLods=static_cast<std::uint8_t>(value);
+                    } else if(kind=="$constantdirectionallight") {
+                        const auto value=number(argument());
+                        if(value<0||value>1)throw Failure(command,"experimental constant directional light must be in [0,1]");
+                        result.project.headerMetadata.constantDirectionalLight=static_cast<std::uint8_t>(static_cast<float>(value)*255.0f);
+                        result.project.headerFlags|=0x2000u;
                     } else if(kind=="$maxeyedeflection") {
                         const auto degrees=number(argument());
                         if(degrees<0||degrees>180)throw Failure(command,"experimental eye deflection must be in [0,180]");

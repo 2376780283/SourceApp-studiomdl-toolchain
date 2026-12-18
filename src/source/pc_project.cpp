@@ -169,6 +169,8 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   const auto surfaceProperty=md.text(surfacePropertyOffset);
   auto recoveredMaterials=std::string("$surfaceprop ")+qcString(surfaceProperty)+"\n";
   auto metadataLine=[&](const char* command,const std::vector<double>& values){std::ostringstream line;line.imbue(std::locale::classic());line<<command<<std::setprecision(17);for(auto value:values)line<<' '<<value;appendQc(recoveredMaterials,line.str()+"\n");};
+  if(group.mdl.at(378))metadataLine("$allowrootlods",{static_cast<double>(group.mdl.at(378))});
+  if(md.u(152)&0x2000u)metadataLine("$constantdirectionallight",{group.mdl.at(376)/255.0});
   metadataLine("$eyeposition",{md.f(84),-md.f(80),md.f(88)});
   metadataLine("$illumposition",{md.f(96),-md.f(92),md.f(100)});
   for(const auto& bounds:std::vector<std::pair<const char*,std::size_t>>{{"$bbox",104},{"$cbox",128}}){std::vector<double> values;for(std::size_t i=0;i<6;++i)values.push_back(md.f(bounds.second+4*i));for(std::size_t axis=0;axis<3;++axis)require(values[axis]<=values[axis+3],"PC inverted header bounds");metadataLine(bounds.first,values);}

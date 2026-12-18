@@ -54,6 +54,15 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
             if (!assets.count(path)) {
                 auto parsed=parse_smd(path,result.diagnostics);
                 if (!result.ok()) return result;
+                if(checked.project.checkNormalizedUvs)for(const auto& vertex:parsed.vertices){
+                    // Source v1support reads float32 UVs then flips V using 1.0 - v.
+                    const auto u=static_cast<float>(vertex.u);
+                    const auto v=static_cast<float>(1.0-static_cast<float>(vertex.v));
+                    if(u<0||u>1||v<0||v>1){
+                        result.diagnostics.push_back({"error","$checkuv 0to1: UV outside [0,1]",path.string(),0,0});
+                        return result;
+                    }
+                }
                 auto scaled=[&](double value) {
                     value*=source.loadScale;
                     if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<float>::max())

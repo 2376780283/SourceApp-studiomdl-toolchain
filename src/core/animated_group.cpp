@@ -124,6 +124,12 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
     patch(76,static_cast<std::uint32_t>(result.mdl.size()));
     validate_qc_header_flags(document.headerFlags);
     patch(152,document.headerFlags);
+    if(document.headerMetadata.allowedRootLods)
+        result.mdl.at(378)=*document.headerMetadata.allowedRootLods;
+    if(bool(document.headerFlags&0x2000u)!=document.headerMetadata.constantDirectionalLight.has_value())
+        throw std::runtime_error("constant directional light flag/value mismatch");
+    if(document.headerMetadata.constantDirectionalLight)
+        result.mdl.at(376)=*document.headerMetadata.constantDirectionalLight;
     patch(296,document.contents);
     std::size_t totalWork=0,hitboxCorners=0;
     for(const auto& set:document.hitboxSets)hitboxCorners=checked_add(hitboxCorners,checked_multiply(set.boxes.size(),8));

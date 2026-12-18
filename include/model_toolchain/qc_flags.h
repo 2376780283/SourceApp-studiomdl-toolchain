@@ -12,7 +12,7 @@ inline constexpr std::array<QcHeaderFlag,8> qcHeaderFlags{{
     {"$casttextureshadows",0x40000}
 }};
 inline constexpr std::uint32_t qcHeaderFlagMask=[] {
-    std::uint32_t mask=0;
+    std::uint32_t mask=0x2000; // $constantdirectionallight requires a scalar argument.
     for(const auto& entry:qcHeaderFlags) mask|=entry.bit;
     return mask;
 }();

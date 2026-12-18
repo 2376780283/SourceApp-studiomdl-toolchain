@@ -30,6 +30,7 @@ struct ModelDocument {
     std::vector<HitboxSet> hitboxSets;
     std::vector<Attachment> attachments;
     std::vector<std::string> boneMerges;
+    std::vector<std::pair<std::string,std::uint32_t>> boneSaveFrames;
     std::vector<std::pair<std::string,std::uint32_t>> screenAlignedBones;
     std::vector<SourceModel> models;
     struct BodyOption { bool blank=false; std::size_t modelIndex=0; };
