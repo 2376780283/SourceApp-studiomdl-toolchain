@@ -101,7 +101,7 @@ int main(int argc,char** argv) {
     put(base/"assets/reference.smd","invalid selected source\n");
     require(!build_document(base/"model.qc").ok());
     put(base/"assets/reference.smd",smd);
-    std::filesystem::resize_file(base/"assets/reference.smd",33*1024*1024);
+    std::filesystem::resize_file(base/"assets/reference.smd",129*1024*1024);
     const auto oversized=check_qc(base/"model.qc");require(!oversized.ok());
     require(std::any_of(oversized.diagnostics.begin(),oversized.diagnostics.end(),[](const auto& d) {
         return d.message=="project source byte budget exceeded";

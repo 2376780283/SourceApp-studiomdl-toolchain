@@ -44,7 +44,7 @@ int main() {
     collapsed[0].position={16777216,0,0}; collapsed[1].position={16777217,0,0};
     collapsed[2].position={16777216,1,0}; collapsed.resize(3);
     require(generate_tangent_mesh(collapsed,{{0,1,2}}).vertices.size()==3);
-    rejects([&]{prepare_tangent_chunks(collapsed,{{0,1,2}});});
+    require(!prepare_tangent_chunks(collapsed,{{0,1,2}}).empty());
     collapsed={vertex(0,0,16777216,0),vertex(1,0,16777217,0),vertex(0,1,16777216,1)};
     require(generate_tangent_mesh(collapsed,{{0,1,2}}).vertices.size()==3);
     // UV collapse after binary32 quantization uses the orthogonal fallback.

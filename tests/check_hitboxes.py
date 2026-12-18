@@ -66,11 +66,25 @@ with tempfile.TemporaryDirectory() as tmp:
  actual_y=ty+math.sin(yaw)*decode(rounded/'model.mdl')[0][1][0][2][0]
  assert low[1]<=actual_y<=high[1],(low,actual_y,high)
  assert low[1]<=0<=high[1],(low,high)
- for i,bad in enumerate(['$hbox 0 missing 0 0 0 1 1 1','$hbox 0 root 1 0 0 0 1 1','$hbox 0 root 0 0 0 inf 1 1', '$hboxset a\n'*33,'$hbox 0 root 0 0 0 1 1 1\n'*129]):
+ for i,bad in enumerate(['$hbox 0 missing 0 0 0 1 1 1','$hbox 0 root 0 0 0 inf 1 1', '$hboxset a\n'*33,'$hbox 0 root 0 0 0 1 1 1\n'*129]):
   (p/'model.qc').write_text(qc+'\n'+bad+'\n');target=r/f'bad-{i}';run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
  # Signed relative offsets, bounds, bone indices, reserved fields, flags.
  base=struct.unpack_from('<I',d,176)[0];box=base+struct.unpack_from('<i',d,base+8)[0]
  for i,(at,value) in enumerate([(box,999),(box+8,0x7fc00000),(box+36,1),(base+8,0x7fffffff),(bonebase+160,0)]):
   bad=bytearray(d);struct.pack_into('<I',bad,at,value);path=r/f'corrupt-{i}.mdl';path.write_bytes(bad)
   target=r/f'corrupt-out-{i}';run('experimental-decompile',path,out/'model.vvd',out/'model.dx90.vtx',target,ok=False);assert not target.exists()
- print('legacy hitbox tables, declaration scale, rename, flags, bounds, recovery/SDK and rejection contracts passed')
+ # Source StudioMDL preserves inverted hitbox coordinates. Verify that the
+ # project exporter and compiler round-trip them without normalization.
+ inverted=bytearray(d)
+ struct.pack_into('<f',inverted,box+8,1000.0)
+ struct.pack_into('<f',inverted,box+20,-1000.0)
+ inverted_path=r/'inverted.mdl';inverted_path.write_bytes(inverted)
+ inverted_project=r/'inverted-project'
+ run('experimental-decompile',inverted_path,out/'model.vvd',out/'model.dx90.vtx',inverted_project)
+ inverted_rebuilt=r/'inverted-rebuilt'
+ run('experimental-build',inverted_project/'model.qc',inverted_rebuilt)
+ rebuilt=inverted_rebuilt.joinpath('model.mdl').read_bytes()
+ rebuilt_base=struct.unpack_from('<I',rebuilt,176)[0]
+ rebuilt_box=rebuilt_base+struct.unpack_from('<i',rebuilt,rebuilt_base+8)[0]
+ assert struct.unpack_from('<6f',rebuilt,rebuilt_box+8)==(1000.,-40.,-60.,-1000.,100.,120.)
+ print('legacy hitbox tables, declaration scale, rename, flags, bounds, recovery/SDK and raw inverted-bound roundtrip contracts passed')

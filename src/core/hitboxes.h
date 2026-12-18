@@ -30,7 +30,7 @@ inline std::vector<HitboxSet> read_hitboxes(const std::vector<std::uint8_t>& mdl
             }
             Hitbox value;value.group=static_cast<std::int32_t>(u(box+4));value.bone=text(rel(boneBase+b*216,boneBase+b*216));
             for(unsigned k=0;k<6;++k){auto bits=u(box+8+k*4);float v;std::memcpy(&v,&bits,4);if(!std::isfinite(v))throw std::runtime_error("hitbox nonfinite bounds");value.bounds[k]=v;}
-            for(unsigned k=0;k<3;++k)if(value.bounds[k]>value.bounds[k+3])throw std::runtime_error("inverted hitbox bounds");
+            // Source stores these six floats without normalizing their order.
             if(u(box+32))value.name=text(rel(box,box+32));
             for(unsigned k=0;k<8;++k)if(u(box+36+k*4))throw std::runtime_error("unsupported hitbox extension");
             set.boxes.push_back(std::move(value));}}
@@ -39,7 +39,8 @@ inline std::vector<HitboxSet> read_hitboxes(const std::vector<std::uint8_t>& mdl
     return sets;
 }
 template<class Append> void emit_hitbox_qc(const std::vector<std::uint8_t>& mdl,Append append) {
-    for(const auto& set:read_hitboxes(mdl)){
+    const auto sets=read_hitboxes(mdl);
+    for(const auto& set:sets){
         append("$hboxset \""+set.name+"\"\n");
         for(const auto& box:set.boxes){
             std::ostringstream out;out.imbue(std::locale::classic());out<<std::setprecision(17);
@@ -67,7 +68,6 @@ inline void write_hitboxes(std::vector<std::uint8_t>& mdl,const std::vector<Hitb
             if(bone==bones)throw std::runtime_error("hitbox bone not found");
             auto box=boxes+i*68;out.patch_u32(box,bone);out.patch_u32(box+4,static_cast<std::uint32_t>(value.group));
             for(unsigned k=0;k<6;++k){auto v=value.bounds[k];if(!std::isfinite(v)||std::abs(v)>std::numeric_limits<float>::max())throw std::runtime_error("hitbox outside binary32 range");BinaryWriter f(4);f.f32(v);out.patch_u32(box+8+k*4,read_u32(f.bytes(),0));}
-            for(unsigned k=0;k<3;++k)if(value.bounds[k]>value.bounds[k+3])throw std::runtime_error("inverted hitbox bounds");
             if(!value.name.empty())text(box,box+32,value.name);
             for(std::size_t b=bone,steps=0;b<bones;){if(++steps>bones)throw std::runtime_error("hitbox bone cycle");auto owner=boneBase+b*216;patch(owner+160,read_u32(mdl,owner+160)|0x100u);b=read_u32(mdl,owner+4);}
         }}

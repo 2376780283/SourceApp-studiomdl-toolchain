@@ -58,6 +58,48 @@ int main(int argc,char** argv) {
     auto patchWord=[](std::vector<std::uint8_t>& data,std::size_t at,std::size_t value) {
         for(std::size_t c=0;c<4;++c)data[at+c]=static_cast<std::uint8_t>(value>>(c*8));
     };
+    // Compact repeated indices expand past the old 240000-corner cap.
+    // Aliased groups must still charge a single budget across the whole read.
+    {
+        auto large=group;
+        const auto body=read_u32(large.vtx,32);
+        const auto model=body+read_u32(large.vtx,body+4);
+        const auto lod=model+read_u32(large.vtx,model+4);
+        const auto mesh=lod+read_u32(large.vtx,lod+4);
+        const auto header=mesh+read_u32(large.vtx,mesh+4);
+        const auto verts=header+read_u32(large.vtx,header+4);
+        const auto indices=header+read_u32(large.vtx,header+12);
+        const auto strip=header+read_u32(large.vtx,header+20);
+        constexpr std::size_t cornerCount=240003;
+        const auto repeated=large.vtx.size();
+        for(std::size_t i=0;i<cornerCount;++i){
+            large.vtx.push_back(group.vtx[indices+(i%3)*2]);
+            large.vtx.push_back(group.vtx[indices+(i%3)*2+1]);
+        }
+        patchWord(large.vtx,header+8,cornerCount);
+        patchWord(large.vtx,header+12,repeated-header);
+        patchWord(large.vtx,strip,cornerCount);
+        const auto expanded=read_experimental_group_geometry(large);
+        if(expanded[0].geometry.vertices.size()!=cornerCount)
+            throw std::runtime_error("large corner recovery differs");
+        const auto headers=large.vtx.size();
+        const std::vector<std::uint8_t> templateHeader(large.vtx.begin()+header,large.vtx.begin()+header+33);
+        for(std::size_t i=0;i<5;++i){
+            const auto owner=large.vtx.size();
+            large.vtx.insert(large.vtx.end(),templateHeader.begin(),templateHeader.end());
+            patchWord(large.vtx,owner+4,verts-owner);
+            patchWord(large.vtx,owner+12,repeated-owner);
+            patchWord(large.vtx,owner+20,strip-owner);
+        }
+        patchWord(large.vtx,mesh,5);
+        patchWord(large.vtx,mesh+4,headers-mesh);
+        try {
+            read_experimental_group_geometry(large);
+            throw std::logic_error("expanded corner budget accepted");
+        } catch(const std::runtime_error& e) {
+            if(std::string(e.what())!="group reader expanded corner budget exceeded (limit 1000000)")throw;
+        }
+    }
     const std::size_t aliases=2050,textureTable=damaged.mdl.size();
     damaged.mdl.resize(textureTable+aliases*64,0);
     const auto skinTable=damaged.mdl.size();damaged.mdl.resize(skinTable+aliases*2,0);

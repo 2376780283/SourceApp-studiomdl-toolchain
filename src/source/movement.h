@@ -8,14 +8,15 @@ namespace model_toolchain {
 // Translation-only extractLinearMotion: the curve is measured against the
 // selected root, but its inverse translation applies to every root bone.
 inline void extract_walk(SmdDocument& asset,int start,int requested,unsigned flags,
-                         std::vector<ModelDocument::Sequence::Movement>& keys,int measurement=-1,const SmdDocument* reference=nullptr,int referenceFrame=-1){
+                         std::vector<ModelDocument::Sequence::Movement>& keys,int measurement=-1,const SmdDocument* reference=nullptr,int referenceFrame=-1,std::size_t selectedRoot=std::numeric_limits<std::size_t>::max()){
     if(measurement<0)measurement=std::min(requested,int(asset.skeleton.size())-1);
     if(measurement<start||measurement>=int(asset.skeleton.size()))throw std::runtime_error("movement measurement frame outside animation");
     const int end=std::min(requested,int(asset.skeleton.size())-1);
     if(start<0||start>=end||keys.size()>=64)throw std::runtime_error("walkframe empty segment or movement budget exceeded");
     const auto root=std::find_if(asset.bones.begin(),asset.bones.end(),[](const auto& b){return b.parent==-1;});
     if(root==asset.bones.end())throw std::runtime_error("walkframe requires root bone");
-    const auto b=std::size_t(root-asset.bones.begin());
+    const auto b=selectedRoot==std::numeric_limits<std::size_t>::max()?std::size_t(root-asset.bones.begin()):selectedRoot;
+    if(b>=asset.bones.size()||asset.bones[b].parent!=-1)throw std::runtime_error("movement root outside top-level profile");
     auto xyz=[](const auto& p){return std::array<double,3>{p.x,p.y,p.z};};
     if(!reference){reference=&asset;referenceFrame=start;}
     if(referenceFrame<0||referenceFrame>=int(reference->skeleton.size()))throw std::runtime_error("walkalign reference frame outside animation");

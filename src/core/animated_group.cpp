@@ -59,8 +59,6 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
     // Bounds and serialization must use the same binary32 hitbox coordinates.
     // Normalize here as callers may construct ModelDocument without the QC frontend.
     for(auto& set:document.hitboxSets)for(auto& box:set.boxes){
-        for(unsigned c=0;c<3;++c)if(box.bounds[c]>box.bounds[c+3])
-            throw std::runtime_error("inverted hitbox bounds");
         for(auto& value:box.bounds){
             if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<float>::max())
                 throw std::runtime_error("hitbox outside binary32 range");
@@ -227,6 +225,13 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
         patch(at,read_u32(result.mdl,at)|flags);
     }
     if(document.boneMerges.size()>128)throw std::runtime_error("bonemerge count budget exceeded");
+    if(document.boneSaveFrames.size()>128)throw std::runtime_error("bonesaveframe count budget exceeded");
+    for(const auto& save:document.boneSaveFrames){
+        const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(save.first);});
+        if(found==bind.bones.end()||(save.second&~0x00600000u)||!save.second)throw std::runtime_error("bonesaveframe outside supported profile");
+        const auto at=bones+static_cast<std::size_t>(found-bind.bones.begin())*216+160;
+        patch(at,read_u32(result.mdl,at)|save.second);
+    }
     for(const auto& name:document.boneMerges){
         const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(name);});
         if(found==bind.bones.end())throw std::runtime_error("bonemerge bone not found");

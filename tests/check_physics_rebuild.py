@@ -21,7 +21,16 @@ with tempfile.TemporaryDirectory() as tmp:
  run(['experimental-build',project/'model.qc',built])
  args=['experimental-rebuild-physics',src/'tm_phoenix.mdl',src/'tm_phoenix.phy',built/'model.mdl',built/'model.vvd',built/'model.dx90.vtx']
  run([*args,out]);run([*args,out],False)
- report=json.loads((out/'physics-report.json').read_text());assert report['audit']['solids']==16
+ report=json.loads((out/'physics-report.json').read_text())
+ def check_report(value):
+  assert value['preservedExistingPayloads'] is True
+  assert value['generatedConvexHulls'] is False
+  assert 0<=value['maxInverseBindError']<=0.0001
+  assert value['audit']['structuralOnly'] is True
+  assert value['audit']['engineQualified'] is False
+  assert value['audit']['physicsBoneMappingChecked'] is True
+  assert value['audit']['solids']==16 and value['audit']['constraints']==15
+ check_report(report)
  old=(src/'tm_phoenix.phy').read_bytes();new=(out/'model.phy').read_bytes();at=16
  for i in range(16):
   n=struct.unpack_from('<I',old,at)[0];assert old[at:at+4+n]==new[at:at+4+n];at+=4+n
@@ -38,7 +47,9 @@ with tempfile.TemporaryDirectory() as tmp:
  assert mapping((src/'tm_phoenix.mdl').read_bytes())==mapping((out/'model.mdl').read_bytes())
  sdk=root/'sdk2013'
  run(['experimental-rebuild-physics-sdk2013',*args[1:],sdk])
- sdkreport=json.loads((sdk/'physics-report.json').read_text());assert sdkreport['solids']==16 and not sdkreport['engineQualified']
+ sdkreport=json.loads((sdk/'physics-report.json').read_text())
+ check_report(sdkreport)
+ assert sdkreport==report,'SDK2013 conversion lost preservation evidence'
  assert struct.unpack_from('<I',(sdk/'model.mdl').read_bytes(),4)[0]==48
  checks=[struct.unpack_from('<I',(sdk/name).read_bytes(),off)[0] for name,off in [('model.mdl',8),('model.vvd',8),('model.dx90.vtx',16),('model.phy',12)]]
  assert len(set(checks))==1

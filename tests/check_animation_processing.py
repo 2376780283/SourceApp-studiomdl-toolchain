@@ -62,7 +62,25 @@ with tempfile.TemporaryDirectory() as t:
      difference=value-expected
      if channel>=3:difference=math.atan2(math.sin(difference),math.cos(difference))
      assert abs(difference)<0.0002,(axis,frameIndex,bone,channel,value,expected)
+ # $root chooses the second top-level bone globally, including declarations
+ # placed after the sequence. The measured path must follow that root only.
+ rootframes=['0 0 0 0 0 0 0\n1 0 0 0 0 0 0\n','0 1 0 0 0 0 0\n1 3 0 0 0 0 0\n','0 2 0 0 0 0 0\n1 6 0 0 0 0 0\n']
+ (p/'rootmotion.smd').write_text(smd(rootframes).replace(head,rootshead,1))
+ for label,option,distance in (('default','',2),('second','$root CHILD\n',6),('last','$root root\n$root child\n',6)):
+  out=build('$sequence walk rootmotion.smd walkframe 2 LX LM\n'+option,'selected-root-'+label)
+  data=(out/'model.mdl').read_bytes();a=struct.unpack_from('<I',data,184)[0]
+  row=a+struct.unpack_from('<i',data,a+24)[0]
+  assert struct.unpack_from('<ff',data,row+8)==(distance,distance)
+  assert struct.unpack_from('<3f',data,row+32)==(0,distance,0)
+  back=root/('selected-root-back-'+label);run('experimental-decompile',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',back)
+  rebuilt=root/('selected-root-again-'+label);run('experimental-build',back/'model.qc',rebuilt)
+  second=(rebuilt/'model.mdl').read_bytes();aa=struct.unpack_from('<I',second,184)[0];rr=aa+struct.unpack_from('<i',second,aa+24)[0]
+  assert data[row:row+44]==second[rr:rr+44]
+  run('experimental-export-sdk2013',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',root/('selected-root-sdk-'+label))
  (p/'reference.smd').write_text(savedreference)
+ for label,name in (('missing','absent'),('nonroot','child'),('empty','""')):
+  (p/'model.qc').write_text(base+'$root '+name+'\n$sequence test motion.smd\n')
+  target=root/('root-reject-'+label);run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
  # A later reference edits shared animation state; metadata is sequence-local.
  options='hidden snap autoplay realtime fadein 0.125 fadeout 0.75 activity ACT_TEST 3\n event 5004 0 "hello"\n event CUSTOM_EVENT 4 "tail"'
  out=build('$animation shared motion.smd\n$sequence first shared\n$sequence second shared { numframes 5 compress 2 fps 18\n'+options.replace(' 4 "tail"',' 2 "tail"')+'\n}\n','shared')

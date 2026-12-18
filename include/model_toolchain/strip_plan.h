@@ -20,8 +20,10 @@ struct PlannedStripGroup {
 };
 struct MeshStripPlan { std::vector<PlannedStripGroup> groups; };
 struct BodyStripPlan { std::vector<MeshStripPlan> meshes; };
-// Non-flexed DX90 triangle lists. Full palette assignment at every strip,
-// no hardware-state reuse. Splits groups before exceeding 65536 vertices.
+// Non-flexed DX90 triangle lists. Emits changed palette slots only within
+// each group, reusing resident bones independent of input palette order and
+// remapping vertex palette slots. First strip initializes used slots. State resets between
+// groups. Splits groups before exceeding 65536 vertices.
 // Validates source palette first; does not emit VTX bytes/flags/topology tables
 // and does not establish target hardware or Source optimization equivalence.
 std::vector<BodyStripPlan> plan_strips(const ModelVertexStream& stream,

@@ -15,7 +15,7 @@ int main(int argc,char** argv) {
     palettes[0].meshes[0].batches={first,second};
     auto blocks=write_vtx49_groups(stream,palettes,1,1);
     require(blocks.size()==1&&blocks[0].body==0&&blocks[0].mesh==0&&blocks[0].group==0);
-    const auto size=blocks[0].bytes.size(); require(size==185);
+    const auto size=blocks[0].bytes.size(); require(size==177);
     require(write_vtx49_groups(stream,palettes,1,1,size)[0].bytes==blocks[0].bytes);
     bool rejected=false;
     try { write_vtx49_groups(stream,palettes,1,1,size-1); } catch(const std::runtime_error&) { rejected=true; }

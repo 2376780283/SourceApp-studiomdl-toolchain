@@ -28,11 +28,18 @@ int main(int argc,char** argv) {
         throw std::runtime_error("animation SMD roundtrip differs");
     auto reject=[](auto f){try{f();}catch(const std::runtime_error&){return;}throw std::runtime_error("invalid accepted");};
     reject([&]{write_smd(source,bytes.size()-1);});
-    reject([&]{write_smd(source,8*1024*1024,SmdMaterialSyntax::PcRawLine);});
+    const auto pcQuoted=write_smd(source,8*1024*1024,SmdMaterialSyntax::PcRawLine);
+    if(pcQuoted.find("triangles\n\"material with spaces\"\n")==std::string::npos)
+        throw std::runtime_error("PC quoted material differs");
+    {std::ofstream file(argv[2],std::ios::binary);file<<pcQuoted;if(!file)throw std::runtime_error("write");}
+    std::vector<Diagnostic> pcDiagnostics;
+    const auto pcRoundtrip=parse_smd(argv[2],pcDiagnostics);
+    if(!pcDiagnostics.empty()||pcRoundtrip.triangleMaterials!=source.triangleMaterials)
+        throw std::runtime_error("PC quoted material roundtrip differs");
     auto pc=source;pc.triangleMaterials[0]="models/test/material";
     const auto pcText=write_smd(pc,8*1024*1024,SmdMaterialSyntax::PcRawLine);
     if(pcText.find("triangles\nmodels/test/material\n")==std::string::npos)throw std::runtime_error("PC raw material differs");
-    for(const auto& name:{std::string("end"),std::string("foo//bar"),std::string("NULL.TGA"),std::string("debug/debugempty"),std::string(260,'a')}) {
+    for(const auto& name:{std::string("end"),std::string("foo//bar"),std::string("NULL.TGA"),std::string("debug/debugempty"),std::string(260,'a'),std::string("foo\nbar")}) {
         pc.triangleMaterials[0]=name;
         reject([&]{write_smd(pc,8*1024*1024,SmdMaterialSyntax::PcRawLine);});
     }

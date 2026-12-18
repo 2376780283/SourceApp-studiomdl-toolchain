@@ -86,6 +86,40 @@ with tempfile.TemporaryDirectory() as tmp:
   run('experimental-decompile',r/'complex-sdk/model.mdl',r/'complex-sdk/model.vvd',r/'complex-sdk/model.dx90.vtx',r/'complex-sdk-back')
   assert (r/'complex-sdk-back/model.qc').read_text().count('blank')==3
   assert points(r/'complex-back')==points(r/'complex-sdk-back')
+  # Exercise the PC exporter using a self-contained legacy-layout group.
+  # Duplicate names cannot be authored through QC, so patch only name strings
+  # after conversion; all body option and geometry records remain untouched.
+  import re
+  baseline=r/'complex-sdk-back'
+  baseline_qc=(baseline/'model.qc').read_text()
+  def option_blocks(text):
+   return re.findall(r'^\$bodygroup "[^"]+"\s*(\{[^}]*\})',text,re.M)
+  baseline_blocks=option_blocks(baseline_qc)
+  assert len(baseline_blocks)==3
+  for case,(names,expected) in enumerate((
+      (('Parts','parts','PARTS_2'),('Parts','parts_2','PARTS_2_2')),
+      (('Parts','Parts_2','PARTS'),('Parts','Parts_2','PARTS_3')))):
+   renamed=bytearray((r/'complex-sdk/model.mdl').read_bytes())
+   body_table=struct.unpack_from('<I',renamed,236)[0]
+   for index,name in enumerate(names):
+    owner=body_table+index*16;position=len(renamed)
+    renamed.extend(name.encode()+b'\0')
+    struct.pack_into('<i',renamed,owner,position-owner)
+   struct.pack_into('<I',renamed,76,len(renamed))
+   path=r/f'duplicate-{case}.mdl';path.write_bytes(renamed)
+   target=r/f'duplicate-{case}'
+   run('experimental-decompile',path,r/'complex-sdk/model.vvd',r/'complex-sdk/model.dx90.vtx',target)
+   text=(target/'model.qc').read_text()
+   actual=re.findall(r'^\$bodygroup "([^"]+)"',text,re.M)
+   assert actual==list(expected),(actual,expected)
+   assert len({name.casefold() for name in actual})==3
+   assert option_blocks(text)==baseline_blocks
+   for smd_path in baseline.glob('*.smd'):
+    assert (target/smd_path.name).read_bytes()==smd_path.read_bytes()
+   # Same input, distinct destination: naming and every exported byte are stable.
+   repeat=r/f'duplicate-repeat-{case}'
+   run('experimental-decompile',path,r/'complex-sdk/model.vvd',r/'complex-sdk/model.dx90.vtx',repeat)
+   assert {p.name:p.read_bytes() for p in target.iterdir()}=={p.name:p.read_bytes() for p in repeat.iterdir()}
   # Decode tables independently, including signed mesh/model references and
   # exact zero-geometry records. Choose each option with engine body arithmetic.
   d=(complex_group/'model.mdl').read_bytes();v=(complex_group/'model.dx90.vtx').read_bytes()

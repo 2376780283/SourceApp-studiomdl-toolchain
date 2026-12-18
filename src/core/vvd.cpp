@@ -42,10 +42,11 @@ VvdLayout validate_vvd4(const std::vector<VvdVertex>& vertices,
             tangentLength+=t*t;
             dot+=n*t;
         }
+        const bool zeroTangent=tangentLength<=1e-12&&vertex.tangent[3]==1;
         if(!std::isfinite(normalLength)||!std::isfinite(tangentLength)||!std::isfinite(dot)||
-           std::abs(normalLength-1)>1e-4||std::abs(tangentLength-1)>1e-4||std::abs(dot)>1e-4||
+           std::abs(normalLength-1)>1e-4||(!zeroTangent&&(std::abs(tangentLength-1)>1e-4||std::abs(dot)>1e-4))||
            (vertex.tangent[3]!=-1 && vertex.tangent[3]!=1))
-            throw std::runtime_error("VVD requires an orthonormal tangent frame and handedness +/-1");
+            throw std::runtime_error("VVD requires a finite tangent frame and handedness +/-1");
         for(double v:vertex.uv) (void)rounded(v);
     }
     return {64,static_cast<std::uint32_t>(tangentStart),static_cast<std::uint32_t>(length)};

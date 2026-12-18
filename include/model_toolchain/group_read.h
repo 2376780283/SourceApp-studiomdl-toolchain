@@ -4,6 +4,7 @@ namespace model_toolchain {
 // Experimental generated-profile reader: MDL49/Legacy148/bone216,
 // VVD4 one LOD/no fixups, VTX7 group33/strip35 trilists/no Flex.
 // Per geometry read: <=1M cumulative mesh/group/strip/state rows,
+// <=1M expanded corners across all bodies (including repeated indices),
 // <=8MiB scanned string bytes and <=32MiB expanded triangle material bytes.
 // These are work/retained-text bounds, not a total peak-memory guarantee.
 // Returns final-space geometry/bind only. Rejects unsupported features, never

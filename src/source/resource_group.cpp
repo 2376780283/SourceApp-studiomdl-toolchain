@@ -417,7 +417,7 @@ PhysicsRebuild rebuild_preserved_physics(const std::vector<std::uint8_t>& origin
   for(const auto& block:decoded.document.blocks){text<<block.kind<<" {\n";for(const auto& field:block.fields)text<<'"'<<field.first<<"\" \""<<field.second<<"\"\n";text<<"}\n";}
   for(unsigned char c:text.str())writer.u8(c);writer.u8(0);
   auto output=writer.bytes();const auto report=audit_ragdoll(View{rebuilt.mdl},View{output});
-  return {std::move(rebuilt),std::move(output),"{\"preservedExistingPayloads\":true,\"generatedConvexHulls\":false,\"maxInverseBindError\":"+std::to_string(maxError)+",\"audit\":"+report+"}\n"};
+  return {std::move(rebuilt),std::move(output),"{\"preservedExistingPayloads\":true,\"generatedConvexHulls\":false,\"maxInverseBindError\":"+std::to_string(maxError)+",\"audit\":"+report+"}\n",report};
 }
 std::string export_phy_local_obj(const std::filesystem::path &mdl,
                                  const std::filesystem::path &physics) {

@@ -88,7 +88,7 @@ std::vector<Token> lex(const std::string& text) {
 int integer(const Token& t) {
     int value=0;
     auto r=std::from_chars(t.text.data(),t.text.data()+t.text.size(),value);
-    if(r.ec!=std::errc{} || r.ptr!=t.text.data()+t.text.size()) throw Failure(t,"invalid integer");
+    if(r.ec!=std::errc{} || r.ptr!=t.text.data()+t.text.size()) throw Failure(t,"invalid integer token: "+t.text);
     return value;
 }
 double number(const Token& t) {
@@ -149,7 +149,7 @@ bool CheckResult::ok() const { return diagnostics.empty(); }
 SmdDocument parse_smd(const std::filesystem::path& file,std::vector<Diagnostic>& diagnostics) {
     SmdDocument doc;
     try {
-        Cursor c{read(file,32*1024*1024)};
+        Cursor c{read(file,256*1024*1024)};
         c.expect("version"); auto version=c.take(); if(integer(version)!=1) throw Failure(version,"SMD version must be 1");
         c.expect("nodes"); std::map<int,int> parents; std::set<std::string> names;
         while(!c.at("end")) {
@@ -196,14 +196,14 @@ SmdDocument parse_smd(const std::filesystem::path& file,std::vector<Diagnostic>&
             c.expect("triangles");
             while(!c.at("end")) {
                 auto material=c.take(); if(material.text.empty()) throw Failure(material,"empty material");
-                if(doc.triangleMaterials.size()>=80000) throw Failure(material,"triangle budget exceeded");
+                if(doc.triangleMaterials.size()>=1000000) throw Failure(material,"triangle budget exceeded");
                 doc.triangleMaterials.push_back(material.text);
                 for(int v=0;v<3;++v) {
                     auto at=c.take(); SmdDocument::Vertex vertex{}; vertex.bone=integer(at);
                     if(!parents.count(vertex.bone)) throw Failure(at,"unknown vertex bone");
                     double* values[]={&vertex.x,&vertex.y,&vertex.z,&vertex.nx,&vertex.ny,&vertex.nz,&vertex.u,&vertex.v};
                     for(auto value:values) *value=number(c.sameLine(at));
-                    if(vertex.nx*vertex.nx+vertex.ny*vertex.ny+vertex.nz*vertex.nz<1e-12) throw Failure(at,"zero vertex normal");
+                    if(vertex.nx*vertex.nx+vertex.ny*vertex.ny+vertex.nz*vertex.nz<1e-12 && (vertex.nx!=0||vertex.ny!=0||vertex.nz!=0)) throw Failure(at,"invalid vertex normal");
                     // Optional links belong to this vertex line. Legacy SMD uses the parent bone alone.
                     if(!c.done() && c.peek().line==at.line) {
                         const int count=integer(c.take());
@@ -267,6 +267,7 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
         std::vector<std::filesystem::path> directories{root};
         bool cdSet=false;
         double currentScale=1.0,currentMotionRollback=0.2;
+        int minLod=0;
         std::array<double,3> currentOrigin{0,0,0},currentRotation{0,0,1.57079632679489661923};
         std::map<std::string,std::size_t> namedAnimations;
         std::map<std::string,std::vector<AnimationCommand>> commandLists;
@@ -414,6 +415,9 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         if(result.project.transitionNodes.size()>128)throw Failure(command,"transition node budget");
                         for(const auto& from:names)for(const auto& to:names)if(lower(from)!=lower(to)){auto canonical=[&](const auto& name){return *std::find_if(result.project.transitionNodes.begin(),result.project.transitionNodes.end(),[&](const auto& existing){return lower(existing)==lower(name);});};result.project.transitionSkips.emplace_back(canonical(from),canonical(to));}
                         if(result.project.transitionSkips.size()>16384)throw Failure(command,"transition skip budget");
+                    } else if(kind=="$root") {
+                        const auto name=argument();if(name.text.empty())throw Failure(command,"empty root bone");
+                        result.project.motionRoot=name.text;
                     } else if(kind=="$motionrollback") {
                         currentMotionRollback=number(argument());if(currentMotionRollback<0||currentMotionRollback>5000)throw Failure(command,"motionrollback outside profile");
                     } else if(kind=="$upaxis") {
@@ -457,6 +461,19 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         if(!mask)throw Failure(command,"bonesaveframe requires position and/or rotation");
                         if(result.project.boneSaveFrames.size()>=128)throw Failure(command,"bonesaveframe count budget exceeded");
                         result.project.boneSaveFrames.emplace_back(bone.text,mask);
+                    } else if(kind=="$bonesaveframe") {
+                        const auto bone=argument();
+                        if(bone.text.empty()||bone.text.size()>127)throw Failure(bone,"invalid bonesaveframe bone name");
+                        std::uint32_t mask=0;
+                        while(!c.done()&&c.peek().line==command.line){
+                            const auto option=lower(argument().text);
+                            if(option=="position")mask|=0x00200000u;
+                            else if(option=="rotation")mask|=0x00400000u;
+                            else throw Failure(command,"unsupported bonesaveframe option");
+                        }
+                        if(!mask)throw Failure(command,"bonesaveframe requires position and/or rotation");
+                        if(result.project.boneSaveFrames.size()>=128)throw Failure(command,"bonesaveframe count budget exceeded");
+                        result.project.boneSaveFrames.emplace_back(bone.text,mask);
                     } else if(kind=="$bonemerge") {
                         const auto bone=argument();
                         if(bone.text.empty()||bone.text.size()>127||std::any_of(bone.text.begin(),bone.text.end(),[](unsigned char c){return c<32||c==127;}))throw Failure(bone,"invalid bonemerge bone name");
@@ -475,10 +492,17 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         }
                         if(!normalized)throw Failure(command,"experimental $checkuv requires explicit 0to1; all-check mode unsupported");
                         result.project.checkNormalizedUvs=true;
-                    } else if(kind=="$allowrootlods") {
-                        const auto value=number(argument());
-                        if(value<0||value>255||std::floor(value)!=value)throw Failure(command,"experimental allowed root LOD count must be an integer in [0,255]");
-                        result.project.headerMetadata.allowedRootLods=static_cast<std::uint8_t>(value);
+                    } else if(kind=="$allowrootlods"||kind=="$minlod") {
+                        const auto token=argument();
+                        const auto parsed=number(token);
+                        if(std::floor(parsed)!=parsed || parsed<std::numeric_limits<int>::min() || parsed>std::numeric_limits<int>::max())
+                            throw Failure(command,"experimental LOD count must be an integer representable as int");
+                        if(parsed<0||parsed>255)throw Failure(command,"experimental LOD count must be in [0,255]");
+                        if(kind=="$minlod") minLod=static_cast<int>(parsed);
+                        else result.project.headerMetadata.allowedRootLods=static_cast<std::uint8_t>(parsed);
+                        const auto allowedRoot=result.project.headerMetadata.allowedRootLods.value_or(0);
+                        if(allowedRoot>0&&allowedRoot<minLod)
+                            result.project.headerMetadata.allowedRootLods=static_cast<std::uint8_t>(minLod);
                     } else if(kind=="$constantdirectionallight") {
                         const auto value=number(argument());
                         if(value<0||value>1)throw Failure(command,"experimental constant directional light must be in [0,1]");
@@ -592,7 +616,6 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         Hitbox box;box.group=integer(argument());box.bone=argument().text;
                         for(auto& value:box.bounds){value=number(argument())*currentScale;
                             if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<float>::max())throw Failure(command,"hitbox outside binary32 range");}
-                        for(unsigned i=0;i<3;++i)if(box.bounds[i]>box.bounds[i+3])throw Failure(command,"inverted hitbox bounds");
                         if(!c.done()&&c.peek().line==command.line&&!c.peek().text.empty()&&(c.peek().quoted||c.peek().text[0]!='$'))box.name=argument(true).text;
                         auto& boxes=result.project.hitboxSets.back().boxes;
                         if(boxes.size()>=128)throw Failure(command,"hitbox count budget exceeded");
@@ -898,7 +921,7 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
             const auto& path=source.resolvedPath;
             if(!checked.insert(path).second) continue;
             sourceBytes+=std::filesystem::file_size(path);
-            if(sourceBytes>32*1024*1024) throw std::runtime_error("project source byte budget exceeded");
+            if(sourceBytes>128*1024*1024) throw std::runtime_error("project source byte budget exceeded");
             parse_smd(path,result.diagnostics);
         }
         result.project.dependencies.assign(dependencies.begin(),dependencies.end());

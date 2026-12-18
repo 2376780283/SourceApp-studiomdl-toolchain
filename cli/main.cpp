@@ -13,6 +13,10 @@
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <cstdlib>
 namespace {
 struct CommandSpec {
     std::string_view name;
@@ -36,6 +40,75 @@ constexpr CommandSpec commands[] = {
     {"experimental-build", 2, "experimental-build <file.qc> <new-directory>", "Write an experimental model group; not engine-qualified"},
     {"experimental-decompile", 4, "experimental-decompile <model.mdl> <model.vvd> <model.dx90.vtx> <new-directory>", "Export a partial project from explicitly selected companions"},
 };
+struct CompatibleBuildOptions {
+    std::filesystem::path qc;
+    std::filesystem::path output;
+    model_toolchain::ProjectSearchOptions search;
+};
+
+std::optional<CompatibleBuildOptions> parseCompatibleBuild(int argc, char** argv, std::string& error) {
+    CompatibleBuildOptions result;
+    std::vector<std::string> positional;
+    bool options=true;
+    const std::map<std::string,std::string> unsupported={{
+        {"-a","normal blending angle is not implemented by the generated-profile writer"},
+        {"-f","triangle flipping is not implemented"}, {"-h","hitbox dump mode is not implemented"},
+        {"-n","normal tagging is not implemented"}, {"-r","reversed-face tagging is not implemented"},
+        {"-t","texture replacement is not implemented"}, {"-game","use --content-root for explicit dependency roots"},
+        {"-basedir","filesystem environment emulation is not implemented"}, {"-vproject","filesystem environment emulation is not implemented"},
+        {"-insert_search_path","filesystem environment emulation is not implemented"}, {"-x360","Xbox 360 output profile is not implemented"},
+        {"-nox360","platform selection is not implemented"}, {"-minlod","LOD truncation is not implemented"},
+        {"-striplods","LOD stripping is not implemented"}, {"-fullcollide","collision build option is not implemented"},
+        {"-checklengths","bone length diagnostics are not implemented"}, {"-definebones","definebones output mode is not implemented"},
+        {"-overridedefinebones","definebone override behavior is not implemented"}, {"-preview","preview build profile is not implemented"},
+        {"-makefile","makefile mode is not implemented"}, {"-verify","verify-only mode is not implemented"},
+        {"-stripmodel","binary strip mode is not implemented"}, {"-stripvhv","VHV strip mode is not implemented"},
+        {"-vsi","VSI generation mode is not implemented"}, {"-mdlreport","MDL report mode is not implemented"},
+        {"-mdlreportspreadsheet","MDL report mode is not implemented"}, {"-PrintSurfaceProps","surface-property report mode is not implemented"},
+        {"-dumpmaterials","material dump mode is not implemented"}, {"-perf","perf report mode is not implemented"},
+        {"-printbones","bone report mode is not implemented"}, {"-printgraph","transition graph report mode is not implemented"},
+        {"-d","GLView dump mode is not implemented"}, {"-nop4","Perforce mode does not apply to this CLI"},
+        {"-ihvtest","IHV test mode is not implemented"}, {"-allowdebug","unsupported compatibility flag"},
+        {"-quiet","quiet-mode behavior is not implemented"}, {"-verbose","verbose-mode behavior is not implemented"},
+        {"-i","warning suppression behavior is not implemented"}, {"-nowarnings","warning suppression behavior is not implemented"},
+        {"-maxwarnings","warning limit behavior is not implemented"}
+    }};
+    for(int i=1;i<argc;++i){
+        std::string value=argv[i];
+        if(options&&value.size()>2&&value[0]=='-')for(auto& c:value)if(c>='A'&&c<='Z')c=static_cast<char>(c-'A'+'a');
+        if(options&&value=="--help"){error.clear();return std::nullopt;}
+        if(options&&value=="--"){options=false;continue;}
+        if(options&&value=="--content-root"){
+            if(i+1>=argc||argv[i+1][0]=='-'||result.search.contentRoots.size()>=10){error="--content-root requires a directory; at most 10 roots are allowed";return std::nullopt;}
+            result.search.contentRoots.emplace_back(argv[++i]);continue;
+        }
+        if(options&&value.size()>1&&value[0]=='-'){
+            if(value=="-mdlreport"||value=="-printsurfaceprops"||value=="-game"||value=="-basedir"||value=="-vproject"||value=="-insert_search_path"||value=="-a"||value=="-t"||value=="-minlod"||value=="-maxwarnings"){
+                if(i+1>=argc){error=value+" requires a value";return std::nullopt;}
+                const auto reason=unsupported.find(value);
+                error=value+": "+(reason==unsupported.end()?"option is not implemented":reason->second);return std::nullopt;
+            } else if(auto it=unsupported.find(value);it!=unsupported.end()){
+                error=value+": "+it->second;return std::nullopt;
+            } else {error="unknown option: "+value;return std::nullopt;}
+            continue;
+        }
+        positional.push_back(std::move(value));
+    }
+    if(positional.empty()||positional.size()>2){error="usage: model-toolchain [options] <file.qc> [output-directory]";return std::nullopt;}
+    if(std::filesystem::path(positional[0]).extension()!=".qc"){error="compatible build currently accepts QC files only";return std::nullopt;}
+    result.qc=positional[0];
+    result.output=positional.size()==2?std::filesystem::path(positional[1]):std::filesystem::path(positional[0]).parent_path()/(std::filesystem::path(positional[0]).stem().string()+".modeltoolchain-output");
+    if(positional.size()==1){
+        const auto checked=model_toolchain::build_document(result.qc,32,result.search);
+        if(!checked.ok()){error="QC project validation failed";return std::nullopt;}
+        if(checked.document.modelName.empty()){error="$modelname is required to derive the output location";return std::nullopt;}
+        result.output=std::filesystem::path(checked.document.modelName).replace_extension();
+        if(result.output.is_absolute()||std::any_of(result.output.begin(),result.output.end(),[](const auto& part){return part=="..";})){error="$modelname must resolve to a relative output path without parent traversal";return std::nullopt;}
+        result.output=result.qc.parent_path()/result.output;
+    }
+    return result;
+}
+
 void usage(std::ostream& out, const CommandSpec* command = nullptr) {
     const auto exitStatus=[&] {
         out << "Exit status:\n"
@@ -90,14 +163,15 @@ void usage(std::ostream& out, const CommandSpec* command = nullptr) {
     out << "\nOptions:\n  --help  Show help without reading inputs or writing output.\n"
         << "  --      End option parsing; following arguments are literal.\n";
     searchOptions();
-    out << "      Accepted only by check and experimental-build.\n\n"
+    out << "      Accepted by check, experimental-build, and the StudioMDL-style entry.\n\n"
         << "Examples:\n"
         << "  model-toolchain check model.qc\n"
+        << "  model-toolchain model.qc [build-output]  (StudioMDL-style compatible entry)\n"
         << "  model-toolchain experimental-build model.qc build-output\n"
-        << "  model-toolchain help experimental-rebuild-physics-sdk2013\n\n"
+        << "  model-toolchain [options] model.qc [build-output]\n"
+        << "\nStudioMDL-compatible entry accepts only the explicitly implemented subset; unsupported Source options fail.\n\n"
         << "Notes:\n"
         << "  - Qualified compilation and general decompilation are not implemented.\n"
-        << "  - StudioMDL [options] <file.qc> is not enabled; use explicit experimental commands.\n"
         << "  - Output directories must not exist.\n"
         << "  - VTX inputs are explicit; layouts are not guessed from the MDL version.\n"
         << "  - Existing PHY can be preserved for compatible named bind spaces.\n"
@@ -127,6 +201,37 @@ int main(int argc, char** argv) {
         std::cerr << "Error: missing command. No output written.\n";
         usage(std::cerr);
         return 2;
+    }
+    // StudioMDL-compatible positional entry. Convert it to the existing
+    // controlled writer after validating every option; unsupported options
+    // never disappear into the experimental path.
+    if (std::filesystem::path(argv[1]).extension() == ".qc" || std::filesystem::path(argv[1]).extension() == ".dmx" || argv[1][0]=='-') {
+        std::string error;
+        const auto parsed=parseCompatibleBuild(argc,argv,error);
+        if(!parsed){if(error.empty()){usage(std::cout);return 0;}std::cerr<<"Error: "<<error<<". No output written.\n";return 2;}
+        try {
+            const auto build=model_toolchain::build_document(parsed->qc,32,parsed->search);
+            for(const auto& diagnostic:build.diagnostics)
+                std::cerr<<diagnostic.file<<':'<<diagnostic.line<<':'<<diagnostic.column<<": "<<diagnostic.severity<<": "<<diagnostic.message<<'\n';
+            if(!build.ok())return 1;
+            const auto& doc=build.document;
+            if(doc.models.empty())throw std::runtime_error("no body");
+            std::vector<model_toolchain::BindBoneProperties> properties(doc.models[0].geometry.bones.size(),{0,doc.contents,doc.surfaceProperty});
+            auto depth=[&](std::size_t bone){std::size_t value=0;for(auto p=doc.models[0].geometry.bones[bone].parent;p>=0;p=doc.models[0].geometry.bones[static_cast<std::size_t>(p)].parent)++value;return value;};
+            std::vector<std::size_t> boneOrder(properties.size());for(std::size_t b=0;b<boneOrder.size();++b)boneOrder[b]=b;
+            std::stable_sort(boneOrder.begin(),boneOrder.end(),[&](auto a,auto b){return depth(a)<depth(b);});
+            std::vector<std::optional<std::uint32_t>> explicitContents(properties.size());
+            for(const auto& item:doc.jointContents){const auto found=std::find_if(doc.models[0].geometry.bones.begin(),doc.models[0].geometry.bones.end(),[&](const auto& bone){auto a=bone.name,b=item.first;for(auto& c:a)if(c>='A'&&c<='Z')c+=32;for(auto& c:b)if(c>='A'&&c<='Z')c+=32;return a==b;});if(found==doc.models[0].geometry.bones.end())throw std::runtime_error("joint contents bone not found");explicitContents[static_cast<std::size_t>(found-doc.models[0].geometry.bones.begin())]=item.second;}
+            for(const auto b:boneOrder){if(explicitContents[b])properties[b].contents=*explicitContents[b];else if(doc.models[0].geometry.bones[b].parent>=0)properties[b].contents=properties[static_cast<std::size_t>(doc.models[0].geometry.bones[b].parent)].contents;}
+            for(const auto& property:doc.jointSurfaceProperties){const auto found=std::find_if(doc.models[0].geometry.bones.begin(),doc.models[0].geometry.bones.end(),[&](const auto& bone){auto a=bone.name,b=property.first;for(auto& c:a)if(c>='A'&&c<='Z')c+=32;for(auto& c:b)if(c>='A'&&c<='Z')c+=32;return a==b;});if(found==doc.models[0].geometry.bones.end())throw std::runtime_error("joint surface property bone not found");properties[static_cast<std::size_t>(found-doc.models[0].geometry.bones.begin())].surfaceProperty=property.second;}
+            std::vector<std::string> directories;for(const auto& path:doc.materials)directories.push_back(path.path);
+            model_toolchain::BindContainerMetadata meta{doc.modelName,"default",directories,0,model_toolchain::MdlModelProfile::Legacy148};
+            auto group=model_toolchain::write_experimental_animated_group(doc,properties,meta,true);model_toolchain::finalize_experimental_group_checksum(group);
+            if(!std::filesystem::create_directory(parsed->output))throw std::runtime_error("destination already exists or parent does not exist");
+            try{const std::vector<std::pair<std::string,const std::vector<std::uint8_t>*>> files={{"model.mdl",&group.mdl},{"model.vvd",&group.vvd},{"model.dx90.vtx",&group.vtx}};for(const auto& file:files){std::ofstream out(parsed->output/file.first,std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(file.second->data()),static_cast<std::streamsize>(file.second->size()));out.close();if(!out)throw std::runtime_error("output write failed");}}catch(...){std::error_code ignored;for(const auto* name:{"model.mdl","model.vvd","model.dx90.vtx"})std::filesystem::remove(parsed->output/name,ignored);std::filesystem::remove(parsed->output,ignored);throw;}
+            std::cout<<"Experimental model148 group written; not engine-qualified: "<<parsed->output<<'\n';
+            return 0;
+        }catch(const std::exception& e){std::cerr<<"Compatible build failed: "<<e.what()<<'\n';return 1;}
     }
     const std::string_view commandName(argv[1]);
     if (commandName == "--help" || commandName == "help") {
@@ -223,7 +328,14 @@ int main(int argc, char** argv) {
             try {
                 auto save=[&](const char* name,const auto& bytes){std::ofstream out(target/name,std::ios::binary);out.write(reinterpret_cast<const char*>(bytes.data()),std::streamsize(bytes.size()));out.close();if(!out)throw std::runtime_error("physics output write failed");};
                 save("model.mdl",result.group.mdl);save("model.vvd",result.group.vvd);save("model.dx90.vtx",result.group.vtx);save("model.phy",result.phy);
-                if(selected->name=="experimental-rebuild-physics-sdk2013")result.report=model_toolchain::check_ragdoll_resources(target/"model.mdl",target/"model.phy");
+                if(selected->name=="experimental-rebuild-physics-sdk2013") {
+                    const auto finalAudit=model_toolchain::check_ragdoll_resources(target/"model.mdl",target/"model.phy");
+                    // Conversion changes layout/checksum, not ragdoll linkage.
+                    // Preserve provenance and bind-error fields in the report,
+                    // and require the final on-disk audit to match its audit.
+                    if(finalAudit!=result.audit)
+                        throw std::runtime_error("SDK2013 final ragdoll audit differs from preservation report");
+                }
                 save("physics-report.json",result.report);
             }catch(...){std::error_code ec;for(auto name:{"model.mdl","model.vvd","model.dx90.vtx","model.phy","physics-report.json"})std::filesystem::remove(target/name,ec);std::filesystem::remove(target,ec);throw;}
             std::cout<<"Experimental preserved-physics group written; engine test required: "<<target<<'\n';return 0;
@@ -309,7 +421,7 @@ int main(int argc, char** argv) {
                     for(const auto& file:files)if(std::filesystem::path(file.name).extension()==".smd") {
                         std::vector<model_toolchain::Diagnostic> diagnostics;
                         model_toolchain::parse_smd(destination/file.name,diagnostics);
-                        if(!diagnostics.empty())throw std::runtime_error("exported PC SMD validation failed");
+                        if(!diagnostics.empty())throw std::runtime_error("exported PC SMD validation failed: "+diagnostics.front().message+" at "+std::to_string(diagnostics.front().line));
                     }
                 } else {
                     const auto checked=model_toolchain::build_document(destination/"model.qc");

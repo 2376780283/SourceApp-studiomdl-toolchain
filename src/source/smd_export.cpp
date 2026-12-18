@@ -59,10 +59,13 @@ std::string write_smd(const SmdDocument& source,std::size_t budget,SmdMaterialSy
                     for(auto& c:key)if(c>='A'&&c<='Z')c=char(c+32);
                     for(unsigned char c:material)if(c<32||c==127)
                         throw std::runtime_error("PC SMD material outside supported profile");
-                    if(material.size()>=260||key=="end"||key=="null.bmp"||key=="null.tga"||key=="debug/debugempty"||material.find_first_of(" \t{}")!=std::string::npos||
+                    if(material.size()>=260||key=="end"||key=="null.bmp"||key=="null.tga"||key=="debug/debugempty"||material.find_first_of("{}")!=std::string::npos||
                        material.find("//")!=std::string::npos||material.find("/*")!=std::string::npos)
                         throw std::runtime_error("PC SMD material outside supported profile");
-                    append(material+"\n");
+                    // SMD permits a quoted material token; Source assets can use
+                    // material names containing spaces.
+                    if(material.find_first_of(" \t")!=std::string::npos) append(quote(material)+"\n");
+                    else append(material+"\n");
                 }else append(quote(material)+"\n");
             }
             const auto& v=source.vertices[i];

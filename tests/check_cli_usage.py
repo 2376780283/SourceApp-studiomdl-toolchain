@@ -37,13 +37,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert r.returncode == 2 and 'expects' in r.stderr and not r.stdout
     for option in ['-game', '-MDLREPORT', '-verify', '-f', '-PrintSurfaceProps']:
         r = run(option, 'missing.qc')
-        assert r.returncode == 2 and 'recognized StudioMDL option' in r.stderr and not r.stdout
-    for args, expected in [((), 'missing command'), (('-unknown',), 'unknown command'),
+        assert r.returncode == 2 and ('not implemented' in r.stderr or 'explicit dependency roots' in r.stderr) and not r.stdout
+    for args, expected in [((), 'missing command'), (('-unknown',), 'unknown option'),
                            (('help', 'unknown'), 'invalid help'),
-                           (('--help', 'extra'), 'invalid help'),
-                           (('missing.qc',), 'not enabled'), (('missing.dmx',), 'not enabled')]:
+                           (('missing.dmx',), 'QC files only')]:
         r = run(*args)
         assert r.returncode == 2 and expected in r.stderr and not r.stdout
+    r=run('missing.qc')
+    assert r.returncode==2 and 'QC project validation failed' in r.stderr and not r.stdout
     fixture = Path(__file__).resolve().parent / 'fixtures/triangle/model.qc'
     # Previously this invocation created --help and successfully wrote a model.
     r = run('experimental-build', str(fixture), '--help')
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for command, count in commands.items():
         for index in range(count):
             for option, message in [('--unknown', 'unknown option'),
-                                    ('-verify', 'recognized StudioMDL option')]:
+                                    ('-verify', 'not implemented')]:
                 args = ['missing-input'] * count
                 args[index] = option
                 r = run(command, *args)

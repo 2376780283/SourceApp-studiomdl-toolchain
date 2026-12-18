@@ -27,7 +27,7 @@ int main(int argc,char** argv) {
     require(groups[0].indices[3]==3&&groups[0].vertices[3].meshVertex==0);
     std::size_t triangles=0;
     for(const auto& group:groups) for(const auto& strip:group.strips) {
-        require(strip.boneAssignments.size()==2&&strip.maxVertexBones==2);
+        require(strip.boneAssignments.size()==(strip.firstIndex==0?2:0)&&strip.maxVertexBones==2);
         for(std::size_t i=0;i<strip.indexCount;++i) {
             const auto index=group.indices[strip.firstIndex+i];
             require(index>=strip.firstVertex&&index<strip.firstVertex+strip.vertexCount);
@@ -36,6 +36,53 @@ int main(int argc,char** argv) {
         triangles+=strip.indexCount/3;
     }
     require(triangles==count);
+    // Replay changing palettes and slot permutations. State
+    // changes must reproduce every source weight without redundant loads.
+    auto stateStream=stream;
+    stateStream.bodies[0].blocks[0].indices={0,1,2,0,1,2,0,1,2,0,1,2};
+    auto statePalettes=palettes;
+    auto swapped=batch;
+    std::swap(swapped.bones[0],swapped.bones[1]);
+    for(auto& vertex:swapped.vertices)for(std::size_t w=0;w<vertex.numBones;++w)
+        vertex.paletteSlots[w]=1-vertex.paletteSlots[w];
+    statePalettes[0].meshes[0].batches={batch,swapped,swapped,batch};
+    const auto statePlan=plan_strips(stateStream,statePalettes,2,2);
+    const auto& stateGroup=statePlan[0].meshes[0].groups[0];
+    require(stateGroup.strips[0].boneAssignments.size()==2);
+    for(std::size_t i=1;i<4;++i)require(stateGroup.strips[i].boneAssignments.empty());
+    std::array<int,128> hardware;hardware.fill(-1);
+    for(const auto& strip:stateGroup.strips){
+        for(const auto& assignment:strip.boneAssignments){
+            require(hardware[assignment.hardwareSlot]!=assignment.globalBone);
+            hardware[assignment.hardwareSlot]=assignment.globalBone;
+        }
+        for(std::size_t i=0;i<strip.indexCount;++i){
+            const auto& vertex=stateGroup.vertices[stateGroup.indices[strip.firstIndex+i]];
+            const auto& weights=stateStream.vertices[vertex.meshVertex].weights;
+            for(std::size_t w=0;w<vertex.numBones;++w)
+                require(hardware[vertex.paletteSlots[w]]==weights[vertex.weightIndices[w]].bone);
+        }
+    }
+    // A single-bone middle batch must not evict the other resident bone.
+    auto shrinkStream=stateStream;
+    shrinkStream.vertices[2].weights={{0,1}};
+    shrinkStream.bodies[0].blocks[0].indices={0,1,2,0,1,2,0,1,2};
+    auto shrinkBatch=batch;
+    shrinkBatch.vertices[2].numBones=1;
+    shrinkBatch.vertices[2].weightIndices[1]=0;
+    shrinkBatch.vertices[2].paletteSlots[1]=0;
+    auto shrinkPalettes=statePalettes;
+    // First/last triangles include bone 1; middle triangle references root only.
+    shrinkStream.vertices[1].weights={{1,1}};
+    shrinkBatch.vertices[1].paletteSlots[0]=1;
+    auto middle=shrinkBatch;middle.bones={0};
+    middle.vertices={shrinkBatch.vertices[0],shrinkBatch.vertices[2]};
+    middle.indices={0,1,0};
+    shrinkStream.bodies[0].blocks[0].indices={0,1,2,0,2,0,0,1,2};
+    shrinkPalettes[0].meshes[0].batches={shrinkBatch,middle,shrinkBatch};
+    const auto shrinkPlan=plan_strips(shrinkStream,shrinkPalettes,2,2);
+    const auto& shrinkStrips=shrinkPlan[0].meshes[0].groups[0].strips;
+    require(shrinkStrips[0].boneAssignments.size()==2&&shrinkStrips[1].boneAssignments.empty()&&shrinkStrips[2].boneAssignments.empty());
     // Palette size and shader blend count differ: three unique bones, one per vertex.
     for(std::size_t i=0;i<3;++i) stream.vertices[i].weights={{static_cast<int>(i),1}};
     palettes=plan_palettes(stream,3,3);

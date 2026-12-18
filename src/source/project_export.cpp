@@ -61,7 +61,7 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     for(std::size_t b=0;b<recovered.models.front().geometry.bones.size();++b) {
         const auto owner=boneBase+b*216;
         const auto boneFlags=read_u32(group.mdl,owner+160);
-        if((boneFlags&~0x003fff1fu)!=0||!(boneFlags&0x400u))
+        if((boneFlags&~0x007fff1fu)!=0||!(boneFlags&0x400u))
             throw std::runtime_error("project export unsupported bone properties");
         if(boneFlags&0x40000u)recovered.boneMerges.push_back(recovered.models.front().geometry.bones[b].name);
         for(const auto bit:{8u,16u})if(boneFlags&bit)recovered.screenAlignedBones.emplace_back(recovered.models.front().geometry.bones[b].name,bit);
@@ -98,6 +98,11 @@ std::vector<ProjectTextFile> export_experimental_project(const ExperimentalBindG
     appendQc("$modelname "+quote(modelName)+"\n");
     appendQc("$surfaceprop "+quote(surfaceProperty)+"\n");
     for(const auto& bone:recovered.boneMerges)appendQc("$bonemerge "+quote(bone)+"\n");
+    for(std::size_t b=0;b<recovered.models.front().geometry.bones.size();++b){
+        const auto flags=read_u32(group.mdl,read_u32(group.mdl,160)+b*216+160);
+        for(const auto bit:{0x00200000u,0x00400000u})if(flags&bit)
+            appendQc(std::string("$bonesaveframe ")+quote(recovered.models.front().geometry.bones[b].name)+(bit==0x00200000u?" position\n":" rotation\n"));
+    }
     for(const auto& [bone,flags]:recovered.screenAlignedBones)appendQc("$screenalign "+quote(bone)+(flags==8u?" sphere\n":" cylinder\n"));
     for(const auto& [bone,surface]:jointSurfaceProperties)appendQc("$jointsurfaceprop "+quote(bone)+" "+quote(surface)+"\n");
     appendQc("$contents "+contentsToQc(read_u32(group.mdl,296))+"\n");

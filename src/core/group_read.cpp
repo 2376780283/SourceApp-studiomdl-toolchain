@@ -75,7 +75,31 @@ std::vector<ModelDocument::SourceModel> read_experimental_group_geometry(const E
     const auto vertices=vd.u(16);need(vertices>0&&vertices<=1000000&&vd.u(56)==64&&vd.u(60)==64+vertices*48);
     for(std::size_t i=0;i<8;++i)need(vd.u(16+i*4)==vertices);
     vd.span(64,vertices,48);vd.span(vd.u(60),vertices,16);need(vd.u(60)+vertices*16==group.vvd.size());
+    // Recovery regenerates tangents from SMD. Validate the original stream first
+    // so a malformed frame is not silently replaced with newly generated data.
+    for(std::size_t i=0;i<vertices;++i){
+        const auto tangent=vd.u(60)+i*16,normal=64+i*48+28;
+        double normalLength=0,tangentLength=0,dot=0;
+        for(std::size_t axis=0;axis<3;++axis){
+            const auto n=vd.f(normal+axis*4),t=vd.f(tangent+axis*4);
+            normalLength+=n*n;tangentLength+=t*t;dot+=n*t;
+        }
+        const auto handedness=vd.f(tangent+12);
+        const bool zeroTangent=tangentLength<=1e-12&&handedness==1;
+        need(std::abs(normalLength-1)<=1e-4&&(handedness==-1||handedness==1)&&
+             (zeroTangent||(std::abs(tangentLength-1)<=1e-4&&std::abs(dot)<=1e-4)));
+    }
     need(tx.u(0)==7&&tx.u(16)==checksum&&tx.u(20)==1);
+    const auto stripBoneLimit=tx.shortValue(8),triangleBoneLimit=tx.shortValue(10),vertexBoneLimit=tx.u(12);
+    need(stripBoneLimit>=1&&stripBoneLimit<=128&&triangleBoneLimit>=1&&
+         triangleBoneLimit<=9&&triangleBoneLimit<=stripBoneLimit&&vertexBoneLimit>=1&&vertexBoneLimit<=3);
+    // optimize.h has one replacement-list header per LOD. The generated
+    // profile emits an empty list; recovering a nonempty list would lose
+    // its material substitutions because this extractor does not export them.
+    const auto replacements=tx.relative(0,24);
+    need(replacements>=36);tx.span(replacements,1,8);
+    if(tx.u(replacements)!=0||tx.u(replacements+4)!=0)
+        throw std::runtime_error("group reader material replacement table unsupported");
     const auto boneCount=md.u(156),boneBase=md.u(160);need(boneCount>0&&boneCount<=128);md.span(boneBase,boneCount,216);
     SmdDocument bind;SmdDocument::Frame frame{0,{}};
     for(std::size_t b=0;b<boneCount;++b) {
@@ -119,10 +143,18 @@ std::vector<ModelDocument::SourceModel> read_experimental_group_geometry(const E
         const auto options=md.u(owner+4);need(options>0&&options<=32&&tx.u(ob)==options&&md.u(owner+8)==bodyValue);
         need(bodyValue<=0x7fffffffu/options);bodyValue*=options;
         md.span(modelBase,options,148);tx.span(omBase,options,8);
+        // Source RemoveRedundantBoneStateChanges resets once per bodypart,
+        // then carries hardware slots across models, meshes and stripgroups.
+        std::array<int,128> palette;palette.fill(-1);
         for(std::size_t option=0;option<options;++option){
         const auto model=modelBase+option*148,om=omBase+option*8;md.span(model,148);
         const auto meshes=md.u(model+72),count=md.u(model+80);const auto meshBase=md.relative(model,model+76);
         need(tx.u(om)==1);const auto lod=tx.relative(om,om+4);tx.span(lod,1,12);
+        // The generated profile has only the base LOD (zero switch point).
+        // Check blank options as well: the runtime obtains LOD metadata from
+        // the first body/model, which need not contain geometry.
+        if(tx.f(lod+8)!=0)
+            throw std::runtime_error("group reader LOD switch point unsupported");
         if(count==0){
             need(meshes==0&&tx.u(lod)==0&&md.text(model)=="blank");
             for(auto field:{92u,96u,100u,104u})need(md.u(model+field)==0);
@@ -140,6 +172,12 @@ std::vector<ModelDocument::SourceModel> read_experimental_group_geometry(const E
         for(std::size_t m=0;m<meshes;++m) {
             const auto mesh=meshBase+m*116;const auto material=md.u(mesh),nv=md.u(mesh+8),first=md.u(mesh+12);
             need(material<refs&&md.relative(mesh,mesh+4)==model&&first==covered&&nv<=count-covered&&md.u(mesh+16)==0);
+            // Studio_SetRootLOD replaces numvertices/vertexoffset using this
+            // table. The generated single-LOD profile repeats its count in
+            // every slot, matching the VVD header's finalized LOD counts.
+            for(std::size_t level=0;level<8;++level)
+                if(md.u(mesh+52+level*4)!=nv)
+                    throw std::runtime_error("group reader mesh LOD vertex counts differ");
             const auto optimized=optMeshes+m*9;need(tx.byte(optimized+8)==0x80);const auto ng=tx.u(optimized);const auto groups=tx.relative(optimized,optimized+4);
             need(ng>0&&ng<=100000);budget.table(ng);tx.span(groups,ng,33);
             for(std::size_t g=0;g<ng;++g) {
@@ -147,21 +185,30 @@ std::vector<ModelDocument::SourceModel> read_experimental_group_geometry(const E
                 need(nvert>0&&nvert<=65536&&ni>0&&ni<=1000000&&ns>0&&ns<=100000&&tx.byte(at+24)==0x82&&tx.u(at+25)==0&&tx.u(at+29)==0);
                 const auto verts=tx.relative(at,at+4),indices=tx.relative(at,at+12),strips=tx.relative(at,at+20);
                 budget.table(ns);tx.span(verts,nvert,9);tx.span(indices,ni,2);tx.span(strips,ns,35);
-                std::array<int,128> palette;palette.fill(-1);
                 std::size_t coveredIndices=0;
                 for(std::size_t s=0;s<ns;++s) {
                     const auto strip=strips+s*35;const auto n=tx.u(strip),start=tx.u(strip+4),vc=tx.u(strip+8),fv=tx.u(strip+12),changes=tx.u(strip+19);
-                    need(n>0&&n%3==0&&start==coveredIndices&&start<=ni&&n<=ni-start&&fv<=nvert&&vc<=nvert-fv&&changes<=128&&tx.byte(strip+18)==1&&tx.u(strip+27)==0&&tx.u(strip+31)==0);
-                    const auto blend=tx.shortValue(strip+16);need(blend>=1&&blend<=3);
+                    need(n>0&&n%3==0&&start==coveredIndices&&start<=ni&&n<=ni-start&&fv<=nvert&&vc<=nvert-fv&&changes<=stripBoneLimit&&tx.byte(strip+18)==1&&tx.u(strip+27)==0&&tx.u(strip+31)==0);
+                    const auto blend=tx.shortValue(strip+16);need(blend>=1&&blend<=vertexBoneLimit);
                     coveredIndices=checked_add(coveredIndices,n);
                     const auto states=tx.relative(strip,strip+23);budget.table(changes);tx.span(states,changes,8);
-                    for(std::size_t k=0;k<changes;++k){const auto slot=tx.u(states+k*8),bone=tx.u(states+k*8+4);need(slot<128&&bone<boneCount);palette[slot]=int(bone);}
-                    corners=checked_add(corners,n);need(corners<=240000&&output.geometry.vertices.size()+n<=240000);
+                    for(std::size_t k=0;k<changes;++k){const auto slot=tx.u(states+k*8),bone=tx.u(states+k*8+4);need(slot<stripBoneLimit&&bone<boneCount);palette[slot]=int(bone);}
+                    corners=checked_add(corners,n);
+                    // Bound expanded SMD corners across all bodies, including
+                    // repeated indices; the compact VVD count is insufficient.
+                    if(corners>1000000)
+                        throw std::runtime_error("group reader expanded corner budget exceeded (limit 1000000)");
                     budget.material(checked_multiply(n/3,names[material].size()));
+                    std::size_t maxVertexBones=0;
+                    std::array<bool,128> triangleBones{};std::size_t triangleBoneCount=0;
                     for(std::size_t k=0;k<n;++k) {
-                        if(k%3==0)output.geometry.triangleMaterials.push_back(names[material]);
+                        if(k%3==0){
+                            output.geometry.triangleMaterials.push_back(names[material]);
+                            triangleBones.fill(false);triangleBoneCount=0;
+                        }
                         const auto index=tx.shortValue(indices+(start+k)*2);need(index>=fv&&index<fv+vc);
-                        const auto v=verts+index*9;const auto original=tx.shortValue(v+4),nw=tx.byte(v+3);need(original<nv&&nw>0&&nw<=3);
+                        const auto v=verts+index*9;const auto original=tx.shortValue(v+4),nw=tx.byte(v+3);need(original<nv&&nw>0&&nw<=vertexBoneLimit);
+                        maxVertexBones=std::max(maxVertexBones,std::size_t(nw));
                         const auto source=64+(total+first+original)*48;need(vd.byte(source+15)==nw);
                         SmdDocument::Vertex vertex{};vertex.bone=int(vd.byte(source+12));
                         vertex.x=vd.f(source+16);vertex.y=vd.f(source+20);vertex.z=vd.f(source+24);
@@ -171,13 +218,17 @@ std::vector<ModelDocument::SourceModel> read_experimental_group_geometry(const E
                         vertex.u=vd.f(source+40);vertex.v=vd.f(source+44);double sum=0;
                         for(std::size_t w=0;w<nw;++w) {
                             const auto bone=vd.byte(source+12+w),slot=tx.byte(v+6+w),weightIndex=tx.byte(v+w);
-                            need(bone<boneCount&&weightIndex==w&&slot<128&&palette[slot]==int(bone));
+                            need(bone<boneCount&&weightIndex==w&&slot<stripBoneLimit&&palette[slot]==int(bone));
+                            if(!triangleBones[bone]){triangleBones[bone]=true;need(++triangleBoneCount<=triangleBoneLimit);}
                             const auto weight=vd.f(source+w*4);need(weight>0&&weight<=1);
                             for(const auto& previous:vertex.weights)need(previous.first!=int(bone));
                             sum+=weight;vertex.weights.emplace_back(int(bone),weight);
                         }
                         need(std::abs(sum-1)<=1e-4);output.geometry.vertices.push_back(std::move(vertex));
                     }
+                    // DX90 shader strips encode the maximum per-vertex blend count,
+                    // not the number of distinct bones in the hardware palette.
+                    need(maxVertexBones==blend);
                 }
                 need(coveredIndices==ni);
             }

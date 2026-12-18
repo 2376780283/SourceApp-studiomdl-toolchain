@@ -59,9 +59,7 @@ int main() {
     require(write_vvd4(fallback.vertices,123,1).size()==320);
     for(std::size_t i=0;i<bad.size();++i) {
         const auto& v=fallback.vertices[i];
-        double length=0,projection=0;
-        for(std::size_t k=0;k<3;++k){length+=v.tangent[k]*v.tangent[k];projection+=v.tangent[k]*v.normal[k];}
-        require(std::abs(length-1)<1e-12 && std::abs(projection)<1e-12);
+        require(v.tangent==std::array<double,4>({0,0,0,1}));
         require(v.position==bad[i].position && v.uv==bad[i].uv);
     }
     require(generate_tangent_mesh(bad,triangles).vertices[0].tangent==fallback.vertices[0].tangent);
@@ -70,8 +68,11 @@ int main() {
         const auto axisFallback=generate_tangent_mesh(bad,triangles);
         require(write_vvd4(axisFallback.vertices,123,1).size()==320);
     }
-    bad=vertices; bad[1].position=bad[0].position;
-    rejects([&]{generate_tangents(bad,triangles);});
+    bad=vertices; bad[0].position=bad[1].position; bad[2].position={2,0,0}; bad[3].position={3,0,0};
+    for(auto& v:bad) v.uv={0.5,0.5};
+    const auto sourceZero=generate_tangents(bad,triangles); // Source accepts zero-area geometry and tangent vectors
+    for(const auto& v:sourceZero) require(v.tangent==std::array<double,4>({0,0,0,1}));
+    require(write_vvd4(sourceZero,123,1).size()==320);
     bad=vertices; bad[0].normal={0,0,0};
     rejects([&]{generate_tangents(bad,triangles);});
     bad=vertices; bad[0].uv[0]=std::numeric_limits<double>::quiet_NaN();

@@ -33,6 +33,7 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
     result.document.materialRenames = checked.project.materialRenames;
     result.document.attachments = checked.project.attachments;
     result.document.boneMerges = checked.project.boneMerges;
+    result.document.boneSaveFrames = checked.project.boneSaveFrames;
     result.document.screenAlignedBones = checked.project.screenAlignedBones;
     result.document.hitboxSets = checked.project.hitboxSets;
     for(auto& set:result.document.hitboxSets)for(auto& box:set.boxes)
@@ -83,6 +84,13 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                 assets.emplace(path,std::move(parsed));
             }
             auto asset=assets.at(path);
+            const auto motionRoot=[&](){
+                auto fold=[](std::string name){for(auto& c:name)if(c>='A'&&c<='Z')c+=32;return name;};
+                const auto& requested=checked.project.motionRoot;
+                const auto found=std::find_if(asset.bones.begin(),asset.bones.end(),[&](const auto& bone){return requested.empty()?bone.parent==-1:fold(bone.name)==fold(requested);});
+                if(found==asset.bones.end()||found->parent!=-1)throw std::runtime_error("$root requires existing top-level bone in every source");
+                return std::size_t(found-asset.bones.begin());
+            }();
             if(source.frameRange){
                 const auto first=std::max((*source.frameRange)[0],asset.skeleton.front().time);
                 const auto last=std::min((*source.frameRange)[1],asset.skeleton.back().time);
@@ -163,14 +171,14 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
             if(source.kind!="body")for(const auto& command:source.commands){
                 if(command.kind==AnimationCommand::Kind::WalkFrame){
                     if(delta)throw std::runtime_error("Delta motion extraction outside profile");
-                    extract_walk(asset,movementStart,command.value,unsigned(command.reference),movements);movementStart=movements.back().endFrame;continue;
+                    extract_walk(asset,movementStart,command.value,unsigned(command.reference),movements,-1,nullptr,-1,motionRoot);movementStart=movements.back().endFrame;continue;
                 }
                 if(command.kind==AnimationCommand::Kind::WalkAlign){
                     if(delta||command.reference>=processedAnimations.size()||!processedAnimations[command.reference]||processedDelta.at(command.reference))throw std::runtime_error("walkalign requires earlier absolute animation");
                     const auto& reference=*processedAnimations[command.reference];
                     if(reference.bones.size()!=asset.bones.size())throw std::runtime_error("walkalign skeleton differs");
                     for(std::size_t b=0;b<asset.bones.size();++b)if(reference.bones[b].name!=asset.bones[b].name||reference.bones[b].parent!=asset.bones[b].parent)throw std::runtime_error("walkalign hierarchy differs");
-                    extract_walk(asset,movementStart,command.value,command.axes,movements,int(command.scale),&reference,int(command.targetAngles[0]));movementStart=movements.back().endFrame;continue;
+                    extract_walk(asset,movementStart,command.value,command.axes,movements,int(command.scale),&reference,int(command.targetAngles[0]),motionRoot);movementStart=movements.back().endFrame;continue;
                 }
                 if(command.kind==AnimationCommand::Kind::CounterRotateTo){
                     if(delta||!command.bone)throw std::runtime_error("counterrotateto requires absolute animation and bone");
@@ -204,7 +212,7 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                 }else if(command.kind==AnimationCommand::Kind::RotateTo){
                     const auto root=std::find_if(asset.bones.begin(),asset.bones.end(),[](const auto& bone){return bone.parent==-1;});
                     if(root==asset.bones.end())throw std::runtime_error("rotateto requires root");
-                    const auto b=std::size_t(root-asset.bones.begin());const auto& first=asset.skeleton.front().poses[b];const auto& last=asset.skeleton.back().poses[b];
+                    const auto b=motionRoot;const auto& first=asset.skeleton.front().poses[b];const auto& last=asset.skeleton.back().poses[b];
                     const double x=movements.empty()?last.x-first.x:movements.back().position[0],y=movements.empty()?last.y-first.y:movements.back().position[1];
                     const double angle=(x!=0||y!=0)?command.scale*std::acos(-1.0)/180-std::atan2(y,x):0;
                     const auto c=std::cos(angle),s=std::sin(angle);
@@ -272,7 +280,7 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                     }else if(command.kind==AnimationCommand::Kind::AlignTo){
                         const auto root=std::find_if(asset.bones.begin(),asset.bones.end(),[](const auto& bone){return bone.parent==-1;});
                         if(root==asset.bones.end()||delta)throw std::runtime_error("alignto requires absolute root animation");
-                        auto b=std::size_t(root-asset.bones.begin());
+                        auto b=motionRoot;
                         if(command.bone){auto found=std::find_if(asset.bones.begin(),asset.bones.end(),[&](const auto& bone){return bone.name==*command.bone;});if(found==asset.bones.end())throw std::runtime_error("unknown align bone");b=found-asset.bones.begin();}
                         if(command.scale>=asset.skeleton.size())throw std::runtime_error("align destination frame outside animation");
                         auto world=[&](const SmdDocument& animation,std::size_t frame){SmdDocument sample;sample.bones=animation.bones;sample.skeleton={animation.skeleton[frame]};sample.skeleton[0].time=0;return prepare_bind_pose(sample)[b].boneToPose;};
@@ -320,7 +328,7 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                     const int finalFrame=int(count)-1;
                     const int end=source.loop?finalFrame:std::max(std::min(movementStart+1,finalFrame),finalFrame-int(fps*source.motionRollback));
                     const unsigned axes=(source.motionType&~192u)|((source.motionType&64u)<<1)|((source.motionType&128u)>>1);
-                    if(movementStart<end)extract_walk(asset,movementStart,end,axes,movements,finalFrame);
+                    if(movementStart<end)extract_walk(asset,movementStart,end,axes,movements,finalFrame,nullptr,-1,motionRoot);
                 }
                 if(!source.recoveredMovements.empty()){
                     if(delta||source.motionType||!movements.empty()||source.loopStart||std::any_of(source.commands.begin(),source.commands.end(),[](const auto& command){return command.kind!=AnimationCommand::Kind::Weights;}))throw std::runtime_error("recovered movement cannot combine with processing commands");

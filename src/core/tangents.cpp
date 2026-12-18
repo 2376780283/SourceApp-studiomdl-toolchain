@@ -10,13 +10,17 @@ double dot(const V& a,const V& b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
 V cross(const V& a,const V& b) { return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]}; }
 V unit(const V& v) {
     const double length=std::sqrt(dot(v,v));
-    if(!std::isfinite(length)||length<1e-12) throw std::runtime_error("degenerate tangent/geometry vector");
+    if(!std::isfinite(length)) throw std::runtime_error("nonfinite tangent vector");
+    // Source VectorNormalize uses 1 / (length + FLT_EPSILON), leaving a
+    // zero vector as zero. Preserve that behavior for degenerate SMD data.
+    if(length<1e-12) return {0,0,0};
     return {v[0]/length,v[1]/length,v[2]/length};
 }
 struct Derivatives { V s,t; };
 Derivatives derivatives(const VvdVertex& a,const VvdVertex& b,const VvdVertex& c) {
     const auto e1=sub(b.position,a.position),e2=sub(c.position,a.position);
-    (void)unit(cross(e1,e2));
+    // Source derives tangent vectors from position and UV partial derivatives;
+    // it does not reject a triangle solely because its geometric area is zero.
     const double du1=b.uv[0]-a.uv[0],dv1=b.uv[1]-a.uv[1];
     const double du2=c.uv[0]-a.uv[0],dv2=c.uv[1]-a.uv[1];
     const double det=du1*dv2-du2*dv1;
@@ -29,7 +33,8 @@ Derivatives derivatives(const VvdVertex& a,const VvdVertex& b,const VvdVertex& c
 }
 int handedness(const V& s,const V& t,const V& normal) {
     const double orientation=dot(cross(s,t),normal);
-    if(!std::isfinite(orientation)||std::abs(orientation)<1e-12) throw std::runtime_error("degenerate tangent handedness");
+    if(!std::isfinite(orientation)) throw std::runtime_error("nonfinite tangent handedness");
+    // Source classifies a zero dot product as right-handed (leftHanded=false).
     return orientation<0?-1:1;
 }
 }
@@ -64,21 +69,22 @@ std::vector<VvdVertex> generate_tangents(const std::vector<VvdVertex>& vertices,
         if(!used[i]) throw std::runtime_error("unused tangent vertex");
         const auto& normal=vertices[i].normal;
         if(!signs[i]) {
-            // Experimental fallback: Source can emit zero tangents here, while
-            // our VVD contract requires an orthonormal basis. Choose the least
-            // aligned axis to keep the projection numerically stable.
-            std::size_t axis=0;
-            for(std::size_t k=1;k<3;++k) if(std::abs(normal[k])<std::abs(normal[axis])) axis=k;
-            V basis{}; basis[axis]=1;
-            auto fallback=unit(cross(basis,normal));
-            result[i].tangent={fallback[0],fallback[1],fallback[2],1};
+            // Source leaves tangentS as zero when no valid derivative basis
+            // reaches this vertex, then writes that zero vector to VVD.
+            result[i].tangent={0,0,0,1};
             continue;
         }
         auto s=sums[i]; const double projection=dot(normal,s)/dot(normal,normal);
         for(std::size_t k=0;k<3;++k) s[k]-=normal[k]*projection;
         s=unit(s);
         const double orientation=dot(cross(s,tsums[i]),normal);
-        if(!std::isfinite(orientation)||std::abs(orientation)<1e-12) throw std::runtime_error("cancelled tangent handedness");
+        if(!std::isfinite(orientation)) throw std::runtime_error("nonfinite tangent handedness");
+        if(std::abs(orientation)<1e-12) {
+            // Source normalizes the accumulated zero basis to zero and writes
+            // it; only the handedness test falls back to right-handed.
+            result[i].tangent={s[0],s[1],s[2],1};
+            continue;
+        }
         const int sign=orientation<0?-1:1;
         // Source determines final handedness from the accumulated basis.
         // Cross-triangle terms can change it even within one seam partition.

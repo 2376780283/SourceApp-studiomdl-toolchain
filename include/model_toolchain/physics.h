@@ -21,7 +21,13 @@ struct PhysicsDocument {
  // Preserve auxiliary collision rules/friction and unknown fields losslessly.
  std::vector<PhysicsPropertyBlock> blocks;
 };
-struct PhysicsRebuild { ExperimentalBindGroup group; std::vector<std::uint8_t> phy; std::string report; };
+struct PhysicsRebuild {
+ ExperimentalBindGroup group;
+ std::vector<std::uint8_t> phy;
+ std::string report;
+ // Structural linkage audit embedded in report; compare after format conversion.
+ std::string audit;
+};
 // Existing validated IVP payload reuse only: unchanged named bind spaces required.
 PhysicsRebuild rebuild_preserved_physics(const std::vector<std::uint8_t>& originalMdl,
  const std::vector<std::uint8_t>& originalPhy, ExperimentalBindGroup rebuilt);

@@ -37,5 +37,5 @@ with tempfile.TemporaryDirectory() as tmp:
         qc.write_text(original+'\n$allowrootlods '+bad+'\n')
         run('experimental-build', qc, root/'bad', ok=False)
         assert not (root/'bad').exists()
-    qc.write_text(original+'\n$allowrootlods 1\n$minlod 1\n')
+    qc.write_text(original+'\n$allowrootlods 1.5\n')
     run('experimental-build', qc, root/'bad', ok=False)

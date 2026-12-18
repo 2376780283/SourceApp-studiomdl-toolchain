@@ -77,6 +77,7 @@ struct ProjectDocument {
     std::uint32_t contents = 1;
     QcHeaderMetadata headerMetadata;
     std::string modelName, surfaceProperty="default";
+    std::string motionRoot; // Explicit top-level $root; baked into processed samples.
     std::vector<std::pair<std::string,std::string>> jointSurfaceProperties;
     std::vector<std::pair<std::string,std::uint32_t>> jointContents;
     std::vector<std::string> materialDirectories;

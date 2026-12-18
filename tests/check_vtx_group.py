@@ -19,7 +19,8 @@ with tempfile.TemporaryDirectory() as directory:
     for s in range(ns):
         owner = so + s * 35
         n, start, count, first, bones, flag, changes, offset, nt, to = struct.unpack_from('<4ihB4i', data, owner)
-        assert (n, start, count, first, bones, flag, changes, nt, to) == (3, s * 3, 3, s * 3, 1, 1, 1, 0, 0)
+        assert (n, start, count, first, bones, flag, changes, nt, to) == (3, s * 3, 3, s * 3, 1, 1, 1 if s == 0 else 0, 0, 0)
         assert owner + offset == 169 + s * 8
-        assert struct.unpack_from('<2i', data, owner + offset) == (0, 0)
-    assert len(data) == 185
+        if changes:
+            assert struct.unpack_from('<2i', data, owner + offset) == (0, 0)
+    assert len(data) == 177

@@ -6,6 +6,7 @@
   "command_status_scope": "complete-reference-semantics",
   "experimental_qc_subsets": {
     "$modelname": "single relative mdl output name",
+    "$root": "global last declaration selects case-insensitive final top-level bone for motion extraction, rotateto and default root alignment; must exist in every source; baked recovery, non-top-level roots rejected", 
     "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export",
     "$jointsurfaceprop": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
     "$jointcontents": "controlled grate/ladder/solid/monster/notsolid bone overrides with parent contents inheritance, generated MDL bone records and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
@@ -41,8 +42,9 @@
     "$illumposition": "finite triple without bone attachment; header (-y,x,z); generated and supported PC profile QC recovery",
     "$bbox": "ordered finite hull bounds in header coordinates; generated and supported PC profile QC recovery",
     "$cbox": "ordered finite view bounds in header coordinates; generated and supported PC profile QC recovery",
+    "$bonesaveframe": "explicit final bone names with position/rotation flags 0x200000/0x400000; emits generated bone flags and reconstructs declarations from MDL/PC headers; no-option Source auto-default mode is not represented",
     "$checkuv": "explicit 0to1 only; inclusive normalized range checked on float32 imported/flipped UVs of all loaded SMD sources; failures reject build; validation policy not serialized or recovered; overlap/inverse/gutter and bare all-check mode unsupported",
-    "$allowrootlods": "integer [0,255] count stored at header +378; zero unrestricted; last declaration wins; generated and supported PC QC recovery; single LOD output, no minlod interaction or LOD generation",
+    "$allowrootlods": "integer [0,255] count stored at header +378; Source declaration-order interaction with $minlod applied; generated and supported PC QC recovery; single LOD output, no LOD generation",
     "$constantdirectionallight": "finite [0,1] scalar; Source float32 times 255 truncated to header byte +376 with flag 0x2000; last declaration wins; generated and supported PC QC recovery of quantized value; renderer not qualified",
     "$noforcedfade": "model header no-forced-fade flag (0x800), generated and experimental QC project roundtrip",
     "$opaque": "force opaque header bit (0x4), overrides mostlyopaque in either declaration order; experimental QC roundtrip",
@@ -51,7 +53,8 @@
     "$forcephonemecrossfade": "phoneme crossfade header bit (0x1000); experimental QC roundtrip, no Flex/viseme runtime qualification",
     "$ambientboost": "ambient boost header bit (0x10000); experimental QC roundtrip, no renderer qualification",
     "$donotcastshadows": "no shadow header bit (0x20000); experimental QC roundtrip, no renderer qualification",
-    "$casttextureshadows": "texture shadow header bit (0x40000); experimental QC roundtrip, no renderer qualification"
+    "$casttextureshadows": "texture shadow header bit (0x40000); experimental QC roundtrip, no renderer qualification",
+    "$minlod": "integer [0,255]; shares numAllowedRootLODs with $allowrootlods using Source declaration-order override rule; recovered as canonical $allowrootlods value; single LOD output, no LOD generation or runtime qualification"
   },
   "experimental_auxiliary_syntax": {
     "$toolchain_node": "experimental recovered transition node order; not a reference QC command",
@@ -81,12 +84,14 @@
     {
       "name": "$modelname",
       "reference_handler": "Cmd_Modelname",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "single relative mdl output name"
     },
     {
       "name": "$cdmaterials",
       "reference_handler": "Cmd_CDMaterials",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered literal material directories"
     },
     {
       "name": "$pushd",
@@ -101,12 +106,14 @@
     {
       "name": "$scale",
       "reference_handler": "Cmd_ScaleUp",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "positive source-load scale; first canonical source load wins"
     },
     {
       "name": "$root",
       "reference_handler": "Cmd_Root",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Explicit existing top-level motion root only; no arbitrary child-root semantics or missing-name fallback"
     },
     {
       "name": "$controller",
@@ -117,7 +124,7 @@
       "name": "$screenalign",
       "reference_handler": "Cmd_ScreenAlign",
       "status": "controlled-subset",
-      "notes": "Existing final bone names; default sphere and explicit sphere/cylinder target-only OR flags, generated/PC QC recovery and SDK2013 preservation. Unknown modes rejected rather than Source's fallback; collapse and engine behavior not qualified."
+      "notes": "existing final bone, default sphere or explicit sphere/cylinder; target-only 0x08/0x10 flags accumulated by OR, max 128 declarations; generated/PC QC recovery and SDK2013 preservation; unknown modes rejected; no collapse mapping or runtime qualification"
     },
     {
       "name": "$model",
@@ -142,17 +149,20 @@
     {
       "name": "$body",
       "reference_handler": "Cmd_Body",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "named explicit SMD geometry; no blocks"
     },
     {
       "name": "$bodygroup",
       "reference_handler": "Cmd_Bodygroup",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered explicit SMD studio/blank choices; 32 per group, 128 aggregate models, signed-int body base; generated MDL/VTX and QC recovery; no studio options/flex"
     },
     {
       "name": "$animation",
       "reference_handler": "Cmd_Animation",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "named explicit SMD, shared reference mutation, frame ranges, ordered compress/numframes/noanimation/lineardelta/splinedelta/subtract/presubtract/derivative/weightlist/match; walkframe LX/LY/LZ/LZR with optional LM and explicit loop, Z-yaw midpoint turn disambiguation and cumulative rotated path segments, piecewise movement write/read and baked local-pose recovery with experimental toolchain_movement records; global engine-axis LX/LY/LZ with motionrollback (default 0.2 seconds), translation/yaw walkalign/walkalignto using earlier absolute references; fixuploop smoothing, pre-extraction rotateto, world-space translation/rotation-axis align/alignbone and alignto/alignboneto, singular rotation axes rejected; explicit-world-target counterrotateto and signed-window matchblend with loop wrapping for absolute animations; fixed-reference worldspaceblend world rotations and child posweight positions; worldspaceblendloop local-pose cycle sampling with nonnegative phase; world-space operations reject Delta references; counterrotate from compatible earlier body bind and declaration rotation; global X/Y/Z/XR/YR/ZR root first-frame channel locking in engine coordinates before ordered commands, absolute only; startloop movement with unchanged path frame domain; loop closure/startloop/fudgeloop; dense frames, bounded translation motion extraction; no full motion/IK/blends"
     },
     {
       "name": "$autocenter",
@@ -162,7 +172,8 @@
     {
       "name": "$sequence",
       "reference_handler": "Cmd_Sequence",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; no multidimensional blend/layers/IK"
     },
     {
       "name": "$append",
@@ -192,7 +203,8 @@
     {
       "name": "$cmdlist",
       "reference_handler": "Cmd_Cmdlist",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "up to 128 earlier named lists of supported ordered animation commands; nested copy at parse time, combined command budget 128; no conditions or unsupported commands"
     },
     {
       "name": "$animblocksize",
@@ -202,12 +214,14 @@
     {
       "name": "$weightlist",
       "reference_handler": "Cmd_Weightlist",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "bounded named [0,1] bone weights, separate posweight and inherited descendants; final sequence mask recovery"
     },
     {
       "name": "$defaultweightlist",
       "reference_handler": "Cmd_DefaultWeightlist",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "global default mask resolved before processing, named lists inherit explicit descendant defaults"
     },
     {
       "name": "$ikchain",
@@ -222,32 +236,38 @@
     {
       "name": "$eyeposition",
       "reference_handler": "Cmd_Eyeposition",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "finite triple mapped to header (-y,x,z); generated and supported PC profile QC recovery"
     },
     {
       "name": "$illumposition",
       "reference_handler": "Cmd_Illumposition",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "finite triple without bone attachment; header (-y,x,z); generated and supported PC profile QC recovery"
     },
     {
       "name": "$origin",
       "reference_handler": "Cmd_Origin",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "per-source root translation and optional yaw; baked recovery"
     },
     {
       "name": "$upaxis",
       "reference_handler": "Cmd_UpAxis",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "per-source explicit x/-x/y/-y/z/-z root rotation; baked recovery"
     },
     {
       "name": "$bbox",
       "reference_handler": "Cmd_BBox",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered finite hull bounds in header coordinates; generated and supported PC profile QC recovery"
     },
     {
       "name": "$cbox",
       "reference_handler": "Cmd_CBox",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered finite view bounds in header coordinates; generated and supported PC profile QC recovery"
     },
     {
       "name": "$gamma",
@@ -257,7 +277,8 @@
     {
       "name": "$texturegroup",
       "reference_handler": "Cmd_TextureGroup",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "one rectangular group; ordered identity-plus-replacement skin families, explicit path identity, max 256 families/65536 expanded entries; QC recovery and SDK2013 preservation"
     },
     {
       "name": "$hgroup",
@@ -267,48 +288,50 @@
     {
       "name": "$hbox",
       "reference_handler": "Cmd_Hitbox",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "explicit legacy bone-local AABB, declaration-time scale, final rename lookup, ancestor usage flags and sampled animation bounds; generated/PC48 QC recovery and SDK2013"
     },
     {
       "name": "$hboxset",
       "reference_handler": "Cmd_HitboxSet",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered named sets including empty sets, implicit default for initial hbox; max 32 sets/128 boxes per set; no automatic generation or CSGO capsules"
     },
     {
       "name": "$surfaceprop",
       "reference_handler": "Cmd_SurfaceProp",
       "status": "controlled-subset",
-      "notes": "Model surface property roundtrips through the experimental MDL profile and supported project exports."
+      "notes": "model-level property stored in the MDL header and restored by experimental project export"
     },
     {
       "name": "$jointsurfaceprop",
       "reference_handler": "Cmd_JointSurfaceProp",
       "status": "controlled-subset",
-      "notes": "Bone-name property overrides roundtrip through the generated MDL profile; unknown bone names and unsupported bone flags/contents are rejected."
+      "notes": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified"
     },
     {
       "name": "$contents",
       "reference_handler": "Cmd_Contents",
       "status": "controlled-subset",
-      "notes": "Model-level contents supports Source add/remove mask semantics for grate, ladder, solid, monster, and notsolid; other tokens are rejected."
+      "notes": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits rejected"
     },
     {
       "name": "$jointcontents",
       "reference_handler": "Cmd_JointContents",
       "status": "controlled-subset",
-      "notes": "Controlled contents tokens roundtrip via bone records with Source parent inheritance; repeated bone declarations use the last value and unknown bones/bits are rejected."
+      "notes": "controlled grate/ladder/solid/monster/notsolid bone overrides with parent contents inheritance, generated MDL bone records and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified"
     },
     {
       "name": "$attachment",
       "reference_handler": "Cmd_Attachment",
       "status": "controlled-subset",
-      "notes": "Position, rotate, x_and_z_axes, world_align, and absolute roundtrip through the controlled generated/PC/SDK profiles; rigid and collapsed-bone source mapping are unsupported."
+      "notes": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected"
     },
     {
       "name": "$bonemerge",
       "reference_handler": "Cmd_BoneMerge",
       "status": "controlled-subset",
-      "notes": "Existing final skeleton names only; flags and ancestor propagation, generated/PC QC recovery and SDK2013 preservation. Imported/collapsed bones and full Source optimization semantics are not qualified."
+      "notes": "case-insensitive final bone names, max 128 declarations, BONE_USED_BY_BONE_MERGE propagated to ancestors; generated/PC QC recovery and SDK2013 preservation; no imported/collapsed bone mapping or engine qualification"
     },
     {
       "name": "$externaltextures",
@@ -323,7 +346,8 @@
     {
       "name": "$renamebone",
       "reference_handler": "Cmd_Renamebone",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered case-insensitive first-match source rename; reject collisions"
     },
     {
       "name": "$collapsebones",
@@ -348,12 +372,14 @@
     {
       "name": "$skiptransition",
       "reference_handler": "Cmd_Skiptransition",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "up to 10 same-line nodes; remove all directed pair routes after graph completion, bounded accumulated skips"
     },
     {
       "name": "$calctransitions",
       "reference_handler": "Cmd_CalcTransitions",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "ordered multi-pass next-hop graph completion over up to 128 case-insensitive named nodes; recovered graph preserved explicitly"
     },
     {
       "name": "$staticprop",
@@ -388,22 +414,26 @@
     {
       "name": "$poseparameter",
       "reference_handler": "Cmd_PoseParameter",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "up to 24 explicit case-insensitive unique names; optional start/end default zero, ordered finite range, wrap or positive loop; 20-byte descriptors, posecycle named lookup/implicit zero-range creation with sequence flag/index, strict generated recovery and SDK preservation; no blend inference yet"
     },
     {
       "name": "$heirarchy",
       "reference_handler": "Cmd_ForcedHierarchy",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "original alias of hierarchy"
     },
     {
       "name": "$hierarchy",
       "reference_handler": "Cmd_ForcedHierarchy",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "existing bones only, world-preserving per-frame reparent; cycles rejected"
     },
     {
       "name": "$insertbone",
       "reference_handler": "Cmd_InsertHierarchy",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "matches reference disabled insertion: subparent ignored, existing child reparented"
     },
     {
       "name": "$limitrotation",
@@ -429,13 +459,13 @@
       "name": "$opaque",
       "reference_handler": "Cmd_Opaque",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x4 generation and experimental QC roundtrip verified; overrides mostlyopaque in either order. No renderer qualification."
+      "notes": "force opaque header bit (0x4), overrides mostlyopaque in either declaration order; experimental QC roundtrip"
     },
     {
       "name": "$mostlyopaque",
       "reference_handler": "Cmd_TranslucentTwoPass",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x8 generation and experimental QC roundtrip verified; suppressed by opaque. No renderer qualification."
+      "notes": "translucent two-pass header bit (0x8) unless opaque is set; experimental QC roundtrip"
     },
     {
       "name": "$keyvalues",
@@ -446,13 +476,13 @@
       "name": "$obsolete",
       "reference_handler": "Cmd_Obsolete",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x200 generation and experimental QC roundtrip verified. No runtime qualification."
+      "notes": "obsolete header bit (0x200); experimental QC roundtrip"
     },
     {
       "name": "$renamematerial",
       "reference_handler": "Cmd_RenameMaterial",
       "status": "controlled-subset",
-      "notes": "Tail declarations only after source and texturegroup declarations; extensionless names, ordered case-insensitive rename, max 128. Unknown names/collisions rejected. MDL stores final names, not rename history; project export recovers final names without original rename commands. Full Source declaration timing is not implemented."
+      "notes": "tail-only ordered case-insensitive rename of loaded extensionless material identities across geometry and texturegroup entries; max 128; unknown source and collisions rejected; later source/group declarations rejected; MDL stores final material names; original rename history is not serialized or reconstructed by QC project export"
     },
     {
       "name": "$fakevta",
@@ -463,7 +493,7 @@
       "name": "$noforcedfade",
       "reference_handler": "Cmd_NoForcedFade",
       "status": "controlled-subset",
-      "notes": "Sets STUDIOHDR_FLAGS_NO_FORCED_FADE (0x800); generated and experimental project QC roundtrip. Full studio behavior is not qualified."
+      "notes": "model header no-forced-fade flag (0x800), generated and experimental QC project roundtrip"
     },
     {
       "name": "$skipboneinbbox",
@@ -474,7 +504,7 @@
       "name": "$forcephonemecrossfade",
       "reference_handler": "Cmd_ForcePhonemeCrossfade",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x1000 generation and experimental QC roundtrip verified. Flex/viseme runtime behavior is not qualified."
+      "notes": "phoneme crossfade header bit (0x1000); experimental QC roundtrip, no Flex/viseme runtime qualification"
     },
     {
       "name": "$lockbonelengths",
@@ -490,29 +520,31 @@
       "name": "$constantdirectionallight",
       "reference_handler": "Cmd_ConstDirectionalLight",
       "status": "controlled-subset",
-      "notes": "Finite [0,1] only, float32 multiply/truncate to byte +376 and flag 0x2000; generated/PC QC recovery preserves quantized value. Source out-of-range casts and renderer behavior are not qualified."
+      "notes": "finite [0,1] scalar; Source float32 times 255 truncated to header byte +376 with flag 0x2000; last declaration wins; generated and supported PC QC recovery of quantized value; renderer not qualified"
     },
     {
       "name": "$minlod",
       "reference_handler": "Cmd_MinLOD",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "integer [0,255]; shares numAllowedRootLODs with $allowrootlods using Source declaration-order override rule; recovered as canonical $allowrootlods value; single LOD output, no LOD generation or runtime qualification"
     },
     {
       "name": "$allowrootlods",
       "reference_handler": "Cmd_AllowRootLODs",
       "status": "controlled-subset",
-      "notes": "Integer [0,255] header count +378; zero unrestricted, repeat last wins. Generated/PC QC recovery and SDK2013 preservation. Single LOD output only; minlod interaction, Source atoi edge cases and runtime LOD selection are not qualified."
+      "notes": "integer [0,255] count stored at header +378; Source declaration-order interaction with $minlod applied; generated and supported PC QC recovery; single LOD output, no LOD generation"
     },
     {
       "name": "$bonesaveframe",
       "reference_handler": "Cmd_BoneSaveFrame",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "explicit final bone names with position/rotation flags 0x200000/0x400000; emits generated bone flags and reconstructs declarations from MDL/PC headers; no-option Source auto-default mode is not represented"
     },
     {
       "name": "$ambientboost",
       "reference_handler": "Cmd_AmbientBoost",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x10000 generation and experimental QC roundtrip verified. No renderer qualification."
+      "notes": "ambient boost header bit (0x10000); experimental QC roundtrip, no renderer qualification"
     },
     {
       "name": "$centerbonesonverts",
@@ -523,18 +555,19 @@
       "name": "$donotcastshadows",
       "reference_handler": "Cmd_DoNotCastShadows",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x20000 generation and experimental QC roundtrip verified. No renderer qualification."
+      "notes": "no shadow header bit (0x20000); experimental QC roundtrip, no renderer qualification"
     },
     {
       "name": "$casttextureshadows",
       "reference_handler": "Cmd_CastTextureShadows",
       "status": "controlled-subset",
-      "notes": "Existing header bit 0x40000 generation and experimental QC roundtrip verified. No renderer qualification."
+      "notes": "texture shadow header bit (0x40000); experimental QC roundtrip, no renderer qualification"
     },
     {
       "name": "$motionrollback",
       "reference_handler": "Cmd_MotionExtractionRollBack",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "declaration-time default for later animation sources, bounded [0,5000] seconds; per-animation override; absolute translation-only global extraction"
     },
     {
       "name": "$sectionframes",
@@ -549,7 +582,8 @@
     {
       "name": "$maxeyedeflection",
       "reference_handler": "Cmd_MaxEyeDeflection",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "[0,180] degrees to bounded scalar-only PC hdr2 cosine; generated and supported PC profile QC inverse recovery"
     },
     {
       "name": "$boneflexdriver",
@@ -560,7 +594,7 @@
       "name": "$checkuv",
       "reference_handler": "Cmd_CheckUV",
       "status": "controlled-subset",
-      "notes": "Explicit 0to1 only, all loaded SMD source UVs checked inclusively after float32 conversion and V flip. No MDL policy serialization/QC recovery. Bare all-check, overlap, inverse, gutter and Source OBJ diagnostics unsupported."
+      "notes": "explicit 0to1 only; inclusive normalized range checked on float32 imported/flipped UVs of all loaded SMD sources; failures reject build; validation policy not serialized or recovered; overlap/inverse/gutter and bare all-check mode unsupported"
     }
   ],
   "experimental_header_flags": [
@@ -577,5 +611,7 @@
     "$cd": "once; project-root-relative source directory",
     "$pushd": "source directory stack; depth <=32",
     "$popd": "pop; bottom is no-op"
-  }
+  },
+  "controlled_subset_command_count": 50,
+  "full_reference_semantics_accepted": 0
 }

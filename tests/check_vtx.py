@@ -43,8 +43,9 @@ with tempfile.TemporaryDirectory() as directory:
                 for s in range(ns):
                     strip = group + so + s * 35
                     n, start, count, first, bones, flag, changes, bo, nt, to = unpack('<4ihB4i', strip)
-                    assert bones == flag == changes == 1 and nt == to == 0
-                    assert unpack('<2i', strip + bo) == (0, 0)
+                    assert bones == flag == 1 and changes == (1 if s == 0 else 0) and nt == to == 0
+                    if changes:
+                        assert unpack('<2i', strip + bo) == (0, 0)
                     assert start + n <= ni and first + count <= nv
                     assert all(first <= i < first + count for i in indices[start:start+n])
                     for i in indices[start:start+n]:
