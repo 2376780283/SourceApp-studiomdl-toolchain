@@ -80,8 +80,11 @@ struct ProjectDocument {
     std::vector<std::pair<std::string,std::uint32_t>> jointContents;
     std::vector<std::string> materialDirectories;
     std::vector<TextureGroup> textureGroups;
+    std::vector<std::pair<std::string,std::string>> materialRenames;
     std::vector<HitboxSet> hitboxSets;
     std::vector<Attachment> attachments;
+    std::vector<std::string> boneMerges;
+    std::vector<std::pair<std::string,std::uint32_t>> screenAlignedBones;
     std::vector<std::pair<std::string,std::string>> boneRenames, boneHierarchy;
     struct Source {
         std::string kind, name, path;

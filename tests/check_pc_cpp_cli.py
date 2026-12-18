@@ -17,6 +17,43 @@ with tempfile.TemporaryDirectory() as tmp:
     result = run([*inputs, out])
     assert result.returncode == 0, result.stderr
     report = json.loads((out / 'extraction-report.json').read_text())
+    import struct
+    metadata_mdl=bytearray(inputs[0].read_bytes())
+    bone_count,bone_base=struct.unpack_from('<II',metadata_mdl,156)
+    expected_merge=[]
+    expected_screen=[]
+    for b in range(bone_count):
+        owner=bone_base+b*216
+        flags=struct.unpack_from('<I',metadata_mdl,owner+160)[0]
+        if b==bone_count-1:
+            flags|=0x40000|24
+            struct.pack_into('<I',metadata_mdl,owner+160,flags)
+        name_at=owner+struct.unpack_from('<i',metadata_mdl,owner)[0]
+        name=metadata_mdl[name_at:metadata_mdl.index(0,name_at)].decode()
+        if flags&0x40000:
+            expected_merge.append('$bonemerge "'+name+'"')
+        for bit,mode in ((8,'sphere'),(16,'cylinder')):
+            if flags&bit:
+                expected_screen.append('$screenalign "'+name+'" '+mode)
+    for offset,values in ((80,(1.25,2.5,3.75)),(92,(4.5,5.25,6.75)),(104,(-7.0,-8.0,-9.0,10.0,11.0,12.0)),(128,(-1.0,-2.0,-3.0,4.0,5.0,6.0))):
+        struct.pack_into('<'+str(len(values))+'f',metadata_mdl,offset,*values)
+    hdr2=struct.unpack_from('<i',metadata_mdl,400)[0]
+    if not hdr2:
+        hdr2=len(metadata_mdl); metadata_mdl.extend(bytes(16)); struct.pack_into('<i',metadata_mdl,400,hdr2)
+    struct.pack_into('<f',metadata_mdl,hdr2+12,0.5)
+    struct.pack_into('<i',metadata_mdl,76,len(metadata_mdl))
+    metadata_input=root/'metadata.mdl'; metadata_input.write_bytes(metadata_mdl)
+    metadata_out=root/'metadata-out'
+    metadata_result=run([metadata_input,inputs[1],inputs[2],metadata_out])
+    assert metadata_result.returncode==0,metadata_result.stderr
+    metadata_qc=(metadata_out/'model.qc').read_text()
+    assert [line for line in metadata_qc.splitlines() if line.startswith('$bonemerge ')]==expected_merge
+    assert [line for line in metadata_qc.splitlines() if line.startswith('$screenalign ')]==expected_screen
+    for line in ('$eyeposition 2.5 -1.25 3.75','$illumposition 5.25 -4.5 6.75','$bbox -7 -8 -9 10 11 12','$cbox -1 -2 -3 4 5 6'):
+        assert line in metadata_qc,(line,metadata_qc)
+    import math
+    recovered_deflection=float(next(line.split()[1] for line in metadata_qc.splitlines() if line.startswith('$maxeyedeflection ')))
+    assert abs(recovered_deflection-math.degrees(math.acos(0.5)))<1e-5
     assert report['partial'] and report['bones'] == 125 and report['triangles'] == 41194
     smds = list(out.glob('body_*.smd'))
     assert smds

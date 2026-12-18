@@ -1,4 +1,5 @@
 #include "model_toolchain/animated_group.h"
+#include "material_renames.h"
 #include "sequence_metadata.h"
 #include "pose_parameters.h"
 #include "model_toolchain/qc_flags.h"
@@ -54,6 +55,7 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
     if(!paletteLimit||paletteLimit>128||source.models.empty()||source.sequences.empty())
         throw std::runtime_error("animated group outside profile");
     auto document=rotate?rotate_document_z90(source):source;
+    apply_material_renames(document,document.materialRenames);
     // Bounds and serialization must use the same binary32 hitbox coordinates.
     // Normalize here as callers may construct ModelDocument without the QC frontend.
     for(auto& set:document.hitboxSets)for(auto& box:set.boxes){
@@ -209,6 +211,24 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
         patch(offset+12,read_u32(value.bytes(),0));patch(76,static_cast<std::uint32_t>(end));
     }
     const auto bones=read_u32(result.mdl,160);
+    if(document.screenAlignedBones.size()>128)throw std::runtime_error("screenalign count budget exceeded");
+    for(const auto& screenAlign:document.screenAlignedBones){
+        const auto& name=screenAlign.first;const auto flags=screenAlign.second;
+        if(flags!=8u&&flags!=16u)throw std::runtime_error("unsupported screenalign flags");
+        const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(name);});
+        if(found==bind.bones.end())throw std::runtime_error("screenalign bone not found");
+        const auto at=bones+static_cast<std::size_t>(found-bind.bones.begin())*216+160;
+        patch(at,read_u32(result.mdl,at)|flags);
+    }
+    if(document.boneMerges.size()>128)throw std::runtime_error("bonemerge count budget exceeded");
+    for(const auto& name:document.boneMerges){
+        const auto found=std::find_if(bind.bones.begin(),bind.bones.end(),[&](const auto& bone){return foldedBone(bone.name)==foldedBone(name);});
+        if(found==bind.bones.end())throw std::runtime_error("bonemerge bone not found");
+        for(auto b=static_cast<int>(found-bind.bones.begin());b>=0;b=bind.bones[static_cast<std::size_t>(b)].parent){
+            const auto at=bones+static_cast<std::size_t>(b)*216+160;
+            patch(at,read_u32(result.mdl,at)|0x40000u);
+        }
+    }
     for(std::size_t b=0;b<block.scales.size();++b) for(std::size_t c=0;c<6;++c) {
         BinaryWriter value(4); value.f32(block.scales[b][c]);
         patch(bones+b*216+72+c*4,read_u32(value.bytes(),0));

@@ -304,6 +304,8 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                 c.transform=expand;
                 while(!c.done()) {
                     const auto command=c.take(); const auto kind=lower(command.text);
+                    if(!result.project.materialRenames.empty()&&(kind=="$body"||kind=="$bodygroup"||kind=="$animation"||kind=="$sequence"||kind=="$texturegroup"))
+                        throw Failure(command,"material renames must follow all source and texturegroup declarations");
                     auto argument=[&](bool allowEmpty=false) {
                         auto value=c.take();
                         if(value.line!=command.line || (!allowEmpty&&value.text.empty()) || (!value.quoted&&!value.text.empty()&&value.text[0]=='$') || (!value.quoted&&(value.text=="{"||value.text=="}"))) throw Failure(value,"missing or unsupported command argument");
@@ -383,6 +385,12 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         }
                     } else if(kind=="$popd") {
                         if(directories.size()>1) directories.pop_back();
+                    } else if(kind=="$renamematerial") {
+                        const auto from=argument(),to=argument();
+                        auto valid=[](const auto& token){return !token.text.empty()&&token.text.size()<=255&&std::none_of(token.text.begin(),token.text.end(),[](unsigned char c){return c<32||c==127;});};
+                        if(!valid(from)||!valid(to))throw Failure(command,"invalid material rename name");
+                        if(result.project.materialRenames.size()>=128)throw Failure(command,"material rename budget exceeded");
+                        result.project.materialRenames.emplace_back(from.text,to.text);
                     } else if(kind=="$origin") {
                         for(auto& value:currentOrigin)value=number(argument());
                         if(!c.done()&&c.peek().line==command.line&&!c.peek().text.empty()&&c.peek().text[0]!='$')
@@ -425,6 +433,22 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                         const auto parent=argument(true);
                         if(result.project.boneHierarchy.size()>=128)throw Failure(command,"forced hierarchy budget exceeded");
                         result.project.boneHierarchy.emplace_back(child.text,parent.text);
+                    } else if(kind=="$screenalign") {
+                        const auto bone=argument();
+                        if(bone.text.empty()||bone.text.size()>127||std::any_of(bone.text.begin(),bone.text.end(),[](unsigned char c){return c<32||c==127;}))throw Failure(bone,"invalid screenalign bone name");
+                        std::uint32_t flags=8;
+                        if(!c.done()&&c.peek().line==command.line&&!c.peek().text.empty()&&c.peek().text[0]!='$'){
+                            const auto mode=argument();
+                            if(lower(mode.text)=="cylinder")flags=16;
+                            else if(lower(mode.text)!="sphere")throw Failure(mode,"unsupported screenalign mode");
+                        }
+                        if(result.project.screenAlignedBones.size()>=128)throw Failure(command,"screenalign count budget exceeded");
+                        result.project.screenAlignedBones.emplace_back(bone.text,flags);
+                    } else if(kind=="$bonemerge") {
+                        const auto bone=argument();
+                        if(bone.text.empty()||bone.text.size()>127||std::any_of(bone.text.begin(),bone.text.end(),[](unsigned char c){return c<32||c==127;}))throw Failure(bone,"invalid bonemerge bone name");
+                        if(result.project.boneMerges.size()>=128)throw Failure(command,"bonemerge count budget exceeded");
+                        result.project.boneMerges.push_back(bone.text);
                     } else if(kind=="$renamebone") {
                         const auto from=argument(),to=argument();
                         if(result.project.boneRenames.size()>=128)throw Failure(command,"bone rename budget exceeded");

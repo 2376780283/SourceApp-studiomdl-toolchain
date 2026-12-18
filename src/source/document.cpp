@@ -30,7 +30,10 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
     result.document.poseParameters = checked.project.poseParameters;
     result.document.headerMetadata = checked.project.headerMetadata;
     result.document.textureGroups = checked.project.textureGroups;
+    result.document.materialRenames = checked.project.materialRenames;
     result.document.attachments = checked.project.attachments;
+    result.document.boneMerges = checked.project.boneMerges;
+    result.document.screenAlignedBones = checked.project.screenAlignedBones;
     result.document.hitboxSets = checked.project.hitboxSets;
     for(auto& set:result.document.hitboxSets)for(auto& box:set.boxes)
         for(const auto& rename:checked.project.boneRenames) {

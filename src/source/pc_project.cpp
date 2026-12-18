@@ -168,7 +168,14 @@ export_pc_geometry_project(const ExperimentalBindGroup &group, bool csgo49) {
   const auto surfacePropertyOffset=md.count(308,group.mdl.size());
   const auto surfaceProperty=md.text(surfacePropertyOffset);
   auto recoveredMaterials=std::string("$surfaceprop ")+qcString(surfaceProperty)+"\n";
+  auto metadataLine=[&](const char* command,const std::vector<double>& values){std::ostringstream line;line.imbue(std::locale::classic());line<<command<<std::setprecision(17);for(auto value:values)line<<' '<<value;appendQc(recoveredMaterials,line.str()+"\n");};
+  metadataLine("$eyeposition",{md.f(84),-md.f(80),md.f(88)});
+  metadataLine("$illumposition",{md.f(96),-md.f(92),md.f(100)});
+  for(const auto& bounds:std::vector<std::pair<const char*,std::size_t>>{{"$bbox",104},{"$cbox",128}}){std::vector<double> values;for(std::size_t i=0;i<6;++i)values.push_back(md.f(bounds.second+4*i));for(std::size_t axis=0;axis<3;++axis)require(values[axis]<=values[axis+3],"PC inverted header bounds");metadataLine(bounds.first,values);}
+  if(auto hdr2=md.count(400,group.mdl.size())){const auto cosine=md.f(checked_add(hdr2,12));require(cosine>=-1&&cosine<=1,"PC max eye deflection cosine invalid");metadataLine("$maxeyedeflection",{std::acos(cosine)*180/std::acos(-1.0)});}
   for(std::size_t b=0;b<bones;++b){const auto parent=bind.bones[b].parent;const auto inherited=parent<0?surfaceProperty:boneSurfaces[static_cast<std::size_t>(parent)];if(boneSurfaces[b]!=inherited)appendQc(recoveredMaterials,"$jointsurfaceprop "+qcString(bind.bones[b].name)+" "+qcString(boneSurfaces[b])+"\n");const auto inheritedContents=parent<0?md.u(296):boneContents[static_cast<std::size_t>(parent)];if(boneContents[b]!=inheritedContents)appendQc(recoveredMaterials,"$jointcontents "+qcString(bind.bones[b].name)+" "+jointContentsToQc(boneContents[b])+"\n");}
+  for(std::size_t b=0;b<bones;++b)if(md.u(bonebase+b*216+160)&0x40000u)appendQc(recoveredMaterials,"$bonemerge "+qcString(bind.bones[b].name)+"\n");
+  for(std::size_t b=0;b<bones;++b)for(const auto bit:{8u,16u})if(md.u(bonebase+b*216+160)&bit)appendQc(recoveredMaterials,"$screenalign "+qcString(bind.bones[b].name)+(bit==8u?" sphere\n":" cylinder\n"));
   // CSGO hitboxes may use capsule extensions absent from the legacy layout.
   emit_attachment_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});
   if(!csgo49)emit_hitbox_qc(group.mdl,[&](const std::string& line){appendQc(recoveredMaterials,line);});

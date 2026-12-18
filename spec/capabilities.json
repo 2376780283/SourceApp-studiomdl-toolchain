@@ -12,6 +12,8 @@
     "$contents": "model-level grate/ladder/solid/monster/notsolid with Source accumulated add/remove masks; MDL header and experimental QC export roundtrip; other tokens/bits rejected",
     "$cdmaterials": "ordered literal material directories",
     "$body": "named explicit SMD geometry; no blocks",
+    "$screenalign": "existing final bone, default sphere or explicit sphere/cylinder; target-only 0x08/0x10 flags accumulated by OR, max 128 declarations; generated/PC QC recovery and SDK2013 preservation; unknown modes rejected; no collapse mapping or runtime qualification",
+    "$bonemerge": "case-insensitive final bone names, max 128 declarations, BONE_USED_BY_BONE_MERGE propagated to ancestors; generated/PC QC recovery and SDK2013 preservation; no imported/collapsed bone mapping or engine qualification",
     "$attachment": "position/rotate/x_and_z_axes/world_align plus absolute via declaration-time inverse default rotation and final inverse bind; declaration-time scale, ordered options; max 128, legacy92 records, generated/PC recovery and SDK2013; rigid and collapse rejected",
     "$hbox": "explicit legacy bone-local AABB, declaration-time scale, final rename lookup, ancestor usage flags and sampled animation bounds; generated/PC48 QC recovery and SDK2013",
     "$hboxset": "ordered named sets including empty sets, implicit default for initial hbox; max 32 sets/128 boxes per set; no automatic generation or CSGO capsules",
@@ -29,15 +31,24 @@
     "$hierarchy": "existing bones only, world-preserving per-frame reparent; cycles rejected",
     "$heirarchy": "original alias of hierarchy",
     "$insertbone": "matches reference disabled insertion: subparent ignored, existing child reparented",
-    "$maxeyedeflection": "[0,180] degrees to bounded scalar-only PC hdr2 cosine; QC inverse recovery",
+    "$maxeyedeflection": "[0,180] degrees to bounded scalar-only PC hdr2 cosine; generated and supported PC profile QC inverse recovery",
     "$scale": "positive source-load scale; first canonical source load wins",
     "$origin": "per-source root translation and optional yaw; baked recovery",
     "$upaxis": "per-source explicit x/-x/y/-y/z/-z root rotation; baked recovery",
     "$renamebone": "ordered case-insensitive first-match source rename; reject collisions",
-    "$eyeposition": "finite triple mapped to header (-y,x,z)",
-    "$illumposition": "finite triple without bone attachment; header (-y,x,z)",
-    "$bbox": "ordered finite hull bounds in header coordinates",
-    "$cbox": "ordered finite view bounds in header coordinates"
+    "$renamematerial": "tail-only ordered case-insensitive rename of loaded extensionless material identities across geometry and texturegroup entries; max 128; unknown source and collisions rejected; later source/group declarations rejected; MDL stores final material names; original rename history is not serialized or reconstructed by QC project export",
+    "$eyeposition": "finite triple mapped to header (-y,x,z); generated and supported PC profile QC recovery",
+    "$illumposition": "finite triple without bone attachment; header (-y,x,z); generated and supported PC profile QC recovery",
+    "$bbox": "ordered finite hull bounds in header coordinates; generated and supported PC profile QC recovery",
+    "$cbox": "ordered finite view bounds in header coordinates; generated and supported PC profile QC recovery",
+    "$noforcedfade": "model header no-forced-fade flag (0x800), generated and experimental QC project roundtrip",
+    "$opaque": "force opaque header bit (0x4), overrides mostlyopaque in either declaration order; experimental QC roundtrip",
+    "$mostlyopaque": "translucent two-pass header bit (0x8) unless opaque is set; experimental QC roundtrip",
+    "$obsolete": "obsolete header bit (0x200); experimental QC roundtrip",
+    "$forcephonemecrossfade": "phoneme crossfade header bit (0x1000); experimental QC roundtrip, no Flex/viseme runtime qualification",
+    "$ambientboost": "ambient boost header bit (0x10000); experimental QC roundtrip, no renderer qualification",
+    "$donotcastshadows": "no shadow header bit (0x20000); experimental QC roundtrip, no renderer qualification",
+    "$casttextureshadows": "texture shadow header bit (0x40000); experimental QC roundtrip, no renderer qualification"
   },
   "experimental_auxiliary_syntax": {
     "$toolchain_node": "experimental recovered transition node order; not a reference QC command",
@@ -102,7 +113,8 @@
     {
       "name": "$screenalign",
       "reference_handler": "Cmd_ScreenAlign",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing final bone names; default sphere and explicit sphere/cylinder target-only OR flags, generated/PC QC recovery and SDK2013 preservation. Unknown modes rejected rather than Source's fallback; collapse and engine behavior not qualified."
     },
     {
       "name": "$model",
@@ -286,12 +298,14 @@
     {
       "name": "$attachment",
       "reference_handler": "Cmd_Attachment",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Position, rotate, x_and_z_axes, world_align, and absolute roundtrip through the controlled generated/PC/SDK profiles; rigid and collapsed-bone source mapping are unsupported."
     },
     {
       "name": "$bonemerge",
       "reference_handler": "Cmd_BoneMerge",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing final skeleton names only; flags and ancestor propagation, generated/PC QC recovery and SDK2013 preservation. Imported/collapsed bones and full Source optimization semantics are not qualified."
     },
     {
       "name": "$externaltextures",
@@ -411,12 +425,14 @@
     {
       "name": "$opaque",
       "reference_handler": "Cmd_Opaque",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x4 generation and experimental QC roundtrip verified; overrides mostlyopaque in either order. No renderer qualification."
     },
     {
       "name": "$mostlyopaque",
       "reference_handler": "Cmd_TranslucentTwoPass",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x8 generation and experimental QC roundtrip verified; suppressed by opaque. No renderer qualification."
     },
     {
       "name": "$keyvalues",
@@ -426,12 +442,14 @@
     {
       "name": "$obsolete",
       "reference_handler": "Cmd_Obsolete",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x200 generation and experimental QC roundtrip verified. No runtime qualification."
     },
     {
       "name": "$renamematerial",
       "reference_handler": "Cmd_RenameMaterial",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Tail declarations only after source and texturegroup declarations; extensionless names, ordered case-insensitive rename, max 128. Unknown names/collisions rejected. MDL stores final names, not rename history; project export recovers final names without original rename commands. Full Source declaration timing is not implemented."
     },
     {
       "name": "$fakevta",
@@ -441,7 +459,8 @@
     {
       "name": "$noforcedfade",
       "reference_handler": "Cmd_NoForcedFade",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Sets STUDIOHDR_FLAGS_NO_FORCED_FADE (0x800); generated and experimental project QC roundtrip. Full studio behavior is not qualified."
     },
     {
       "name": "$skipboneinbbox",
@@ -451,7 +470,8 @@
     {
       "name": "$forcephonemecrossfade",
       "reference_handler": "Cmd_ForcePhonemeCrossfade",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x1000 generation and experimental QC roundtrip verified. Flex/viseme runtime behavior is not qualified."
     },
     {
       "name": "$lockbonelengths",
@@ -486,7 +506,8 @@
     {
       "name": "$ambientboost",
       "reference_handler": "Cmd_AmbientBoost",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x10000 generation and experimental QC roundtrip verified. No renderer qualification."
     },
     {
       "name": "$centerbonesonverts",
@@ -496,12 +517,14 @@
     {
       "name": "$donotcastshadows",
       "reference_handler": "Cmd_DoNotCastShadows",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x20000 generation and experimental QC roundtrip verified. No renderer qualification."
     },
     {
       "name": "$casttextureshadows",
       "reference_handler": "Cmd_CastTextureShadows",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "Existing header bit 0x40000 generation and experimental QC roundtrip verified. No renderer qualification."
     },
     {
       "name": "$motionrollback",

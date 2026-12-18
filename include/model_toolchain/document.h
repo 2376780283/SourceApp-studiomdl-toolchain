@@ -26,8 +26,11 @@ struct ModelDocument {
     QcHeaderMetadata headerMetadata;
     std::vector<MaterialSearch> materials;
     std::vector<TextureGroup> textureGroups;
+    std::vector<std::pair<std::string,std::string>> materialRenames;
     std::vector<HitboxSet> hitboxSets;
     std::vector<Attachment> attachments;
+    std::vector<std::string> boneMerges;
+    std::vector<std::pair<std::string,std::uint32_t>> screenAlignedBones;
     std::vector<SourceModel> models;
     struct BodyOption { bool blank=false; std::size_t modelIndex=0; };
     struct BodyGroup { std::string name; std::vector<BodyOption> options; };
