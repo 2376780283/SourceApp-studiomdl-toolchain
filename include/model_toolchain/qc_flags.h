@@ -5,9 +5,9 @@
 #include <string>
 namespace model_toolchain {
 struct QcHeaderFlag { const char* command; std::uint32_t bit; };
-inline constexpr std::array<QcHeaderFlag,8> qcHeaderFlags{{
+inline constexpr std::array<QcHeaderFlag,9> qcHeaderFlags{{
     {"$opaque",0x4}, {"$mostlyopaque",0x8}, {"$obsolete",0x200},
-    {"$noforcedfade",0x800}, {"$forcephonemecrossfade",0x1000},
+    {"$staticprop",0x10}, {"$noforcedfade",0x800}, {"$forcephonemecrossfade",0x1000},
     {"$ambientboost",0x10000}, {"$donotcastshadows",0x20000},
     {"$casttextureshadows",0x40000}
 }};

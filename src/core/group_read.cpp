@@ -260,7 +260,7 @@ std::vector<ModelDocument::Sequence> read_experimental_group_animations(const Ex
         // silently discarded, including event, hierarchy and zero-frame data.
         need(md.u(seq+16)==0xffffffffu);
         for(auto field:{64u,84u,88u,92u,96u,100u,124u,
-                       128u,136u,140u,144u,148u,152u,160u,164u,168u,172u,
+                       128u,136u,140u,144u,160u,164u,168u,172u,
                        176u,180u,188u,192u,196u,200u,204u,208u})need(md.u(seq+field)==0);
         for(auto field:{28u,32u,36u,40u,44u,48u,52u,60u,64u,68u,
                        72u,76u,80u,84u,88u,92u,96u})need(md.u(anim+field)==0);
@@ -304,6 +304,16 @@ std::vector<ModelDocument::Sequence> read_experimental_group_animations(const Ex
         }else need(md.u(anim+24)==0);
         need(md.text(md.relative(anim,anim+4))==clip.name);result.push_back(std::move(clip));
     }
+    std::vector<unsigned> layerState(result.size());
+    auto visitLayer=[&](auto&& self,std::size_t index)->void{
+        need(layerState[index]!=1);if(layerState[index]==2)return;layerState[index]=1;
+        for(const auto& name:result[index].metadata.addLayers){
+            const auto found=std::find_if(result.begin(),result.end(),[&](const auto& clip){return clip.name==name.name;});
+            need(found!=result.end());self(self,std::size_t(found-result.begin()));
+        }
+        layerState[index]=2;
+    };
+    for(std::size_t i=0;i<result.size();++i)visitLayer(visitLayer,i);
     return result;
 }
 }

@@ -84,13 +84,6 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                 assets.emplace(path,std::move(parsed));
             }
             auto asset=assets.at(path);
-            const auto motionRoot=[&](){
-                auto fold=[](std::string name){for(auto& c:name)if(c>='A'&&c<='Z')c+=32;return name;};
-                const auto& requested=checked.project.motionRoot;
-                const auto found=std::find_if(asset.bones.begin(),asset.bones.end(),[&](const auto& bone){return requested.empty()?bone.parent==-1:fold(bone.name)==fold(requested);});
-                if(found==asset.bones.end()||found->parent!=-1)throw std::runtime_error("$root requires existing top-level bone in every source");
-                return std::size_t(found-asset.bones.begin());
-            }();
             if(source.frameRange){
                 const auto first=std::max((*source.frameRange)[0],asset.skeleton.front().time);
                 const auto last=std::min((*source.frameRange)[1],asset.skeleton.back().time);
@@ -124,6 +117,13 @@ DocumentResult build_document(const std::filesystem::path& entry, std::size_t ma
                     if(!source.delta)pose=compose_delta_pose(pose,rotation,false);pose.x=p[0];pose.y=p[1];pose.z=p[2];
                 }
             enforce_hierarchy(asset,checked.project.boneHierarchy);
+            const auto motionRoot=[&](){
+                auto fold=[](std::string name){for(auto& c:name)if(c>='A'&&c<='Z')c+=32;return name;};
+                const auto& requested=checked.project.motionRoot;
+                const auto found=std::find_if(asset.bones.begin(),asset.bones.end(),[&](const auto& bone){return requested.empty()?bone.parent==-1:fold(bone.name)==fold(requested);});
+                if(found==asset.bones.end()||found->parent!=-1)throw std::runtime_error("$root requires existing top-level bone in every source");
+                return std::size_t(found-asset.bones.begin());
+            }();
             double fps=source.fps;bool delta=source.delta;auto metadata=source.metadata;
             std::vector<std::vector<double>> rotations,positions;
             for(std::size_t w=0;w<checked.project.weightLists.size();++w){

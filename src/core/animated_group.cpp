@@ -108,6 +108,19 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
     patch(188,block.count); patch(192,static_cast<std::uint32_t>(old+block.sequenceOffset));
     write_pose_parameters(result.mdl,document.poseParameters,budget);
     for(std::size_t i=0;i<document.sequences.size();++i){const auto& name=document.sequences[i].metadata.cyclePose;if(name.empty())continue;const auto found=std::find_if(document.poseParameters.begin(),document.poseParameters.end(),[&](const auto& pose){return pose.name==name;});if(found==document.poseParameters.end())throw std::runtime_error("cycle pose parameter missing");patch(old+block.sequenceOffset+i*212+184,found-document.poseParameters.begin());}
+    for(std::size_t i=0;i<document.sequences.size();++i){
+        const auto seq=old+block.sequenceOffset+i*212;
+        const auto& layers=document.sequences[i].metadata.addLayers;
+        if(layers.empty())continue;
+        const auto table=seq+read_u32(result.mdl,seq+152);
+        auto fold=[](std::string name){for(auto& c:name)if(c>='A'&&c<='Z')c+=32;return name;};
+        for(std::size_t j=0;j<layers.size();++j){
+            if(layers[j].pose.empty())continue;
+            const auto found=std::find_if(document.poseParameters.begin(),document.poseParameters.end(),[&](const auto& pose){return fold(pose.name)==fold(layers[j].pose);});
+            if(found==document.poseParameters.end())throw std::runtime_error("layer pose parameter missing");
+            const auto row=table+j*24;patch(row,read_u32(result.mdl,row)|(std::uint32_t(found-document.poseParameters.begin())<<16));
+        }
+    }
     const auto nodeCount=document.transitionNodes.size();
     if(nodeCount>128||document.transitionGraph.size()!=nodeCount*nodeCount)throw std::runtime_error("transition graph dimensions");
     if(!nodeCount)for(const auto& sequence:document.sequences)if(!sequence.metadata.entryNode.empty())throw std::runtime_error("sequence node requires transition table");
@@ -143,6 +156,10 @@ ExperimentalBindGroup write_experimental_animated_group(const ModelDocument& sou
         for(std::size_t c=0;c<3;++c) {
             bounds.minimum[c]=std::min(bounds.minimum[c],decodedBounds.minimum[c]);
             bounds.maximum[c]=std::max(bounds.maximum[c],decodedBounds.maximum[c]);
+        }
+        if(!clip.metadata.addLayers.empty()){
+            if(!document.headerMetadata.hull)throw std::runtime_error("addlayer requires explicit $bbox envelope");
+            for(std::size_t c=0;c<3;++c){bounds.minimum[c]=std::min(bounds.minimum[c],(*document.headerMetadata.hull)[c]);bounds.maximum[c]=std::max(bounds.maximum[c],(*document.headerMetadata.hull)[c+3]);}
         }
         const auto sequence=old+block.sequenceOffset+i*212;
         for(std::size_t c=0;c<3;++c) {

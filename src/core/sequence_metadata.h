@@ -9,7 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 namespace model_toolchain {
-constexpr std::uint32_t sequence_metadata_flags=2u|8u|16u|32u|128u|0x100u|0x400u;
+constexpr std::uint32_t sequence_metadata_flags=2u|8u|16u|32u|128u|0x100u|0x200u|0x400u;
 inline void sequence_text(const std::string& s,std::size_t limit,bool empty=true){
     if((!empty&&s.empty())||s.size()>limit)throw std::runtime_error("sequence text budget");
     for(unsigned char c:s)if(c<32||c==127||c=='"'||c=='\\')throw std::runtime_error("sequence text outside QC syntax");
@@ -21,6 +21,22 @@ inline void validate_sequence_metadata(const SequenceMetadata& m,std::size_t fra
     sequence_text(m.entryNode,4096);sequence_text(m.exitNode,4096);if(m.entryNode.empty()!=m.exitNode.empty()||(m.reverseTransition&&m.entryNode.empty()))throw std::runtime_error("invalid sequence transition");
     sequence_text(m.activity,4096);if(m.activity.empty()?m.activityWeight!=0:m.activityWeight==0)throw std::runtime_error("invalid sequence activity");
     if((m.flags&32u)&&frames!=1)throw std::runtime_error("allzeros requires one frame");
+    if(m.addLayers.size()>32)throw std::runtime_error("sequence layer budget");
+    bool local=false;
+    for(const auto& layer:m.addLayers){
+        local=local||bool(layer.flags&0x1000u);
+        sequence_text(layer.name,4096,false);
+        if(layer.flags&~0x52c0u)throw std::runtime_error("unsupported layer flags");
+        sequence_text(layer.pose,4096);
+        if(bool(layer.flags&0x4000u)!=!layer.pose.empty())throw std::runtime_error("invalid layer pose reference");
+        double previous=layer.pose.empty()?0:-std::numeric_limits<double>::infinity();
+        for(auto value:layer.range){
+            if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<float>::max()||(layer.conditional&&value<previous)||(layer.pose.empty()&&layer.conditional&&value>double(frames-1)))throw std::runtime_error("layer range outside ordered parent frames");previous=value;
+            if(!layer.conditional&&value!=0)throw std::runtime_error("unconditional layer range");
+        }
+        if(layer.conditional?(layer.pose.empty()&&frames<2):layer.flags!=0)throw std::runtime_error("layer outside controlled profile");
+    }
+    if(bool(m.flags&0x200u)!=local)throw std::runtime_error("sequence local flag differs from layer table");
     if(m.events.size()>1023)throw std::runtime_error("sequence event budget");
     for(const auto& e:m.events){sequence_text(e.name,4096,false);sequence_text(e.options,63);
         if(e.frame<0||std::size_t(e.frame)>=frames)throw std::runtime_error("event frame outside sequence");
@@ -50,10 +66,40 @@ inline SequenceMetadata read_sequence_metadata(const std::vector<std::uint8_t>& 
             e.options=text(at+12,63);m.events.push_back(std::move(e));
         }
     }else if(u(seq+28))throw std::runtime_error("empty sequence event offset");
+    const auto layers=u(seq+148);
+    if(layers>32)throw std::runtime_error("sequence layer budget");
+    if(layers){const auto table=relative(seq,seq+152);const auto total=u(188),sequences=u(192);
+        if(total>256||sequences>bytes.size()||total>(bytes.size()-sequences)/212||layers>(bytes.size()-table)/24)throw std::runtime_error("sequence layer span");
+        for(std::size_t i=0;i<layers;++i){const auto row=table+i*24;
+            const auto index=std::uint16_t(u(row)&65535u);
+            if(index>=total)throw std::runtime_error("sequence layer reference");
+            SequenceMetadata::Layer layer;layer.flags=u(row+4);
+            const auto poseIndex=u(row)>>16;
+            if(layer.flags&0x4000u){
+                const auto count=u(300),poses=u(304);
+                if(count>24||poseIndex>=count||poses>bytes.size()||count>(bytes.size()-poses)/20)throw std::runtime_error("layer pose index outside parameters");
+                const auto owner=poses+poseIndex*20;layer.pose=text(relative(owner,owner),4096);
+                if(layer.pose.empty())throw std::runtime_error("empty layer pose name");
+            }else if(poseIndex)throw std::runtime_error("layer pose index without flag");
+            for(std::size_t j=0;j<4;++j){const auto cycle=f(row+8+j*4);layer.range[j]=layer.pose.empty()?cycle*double(frames-1):cycle;if(cycle!=0)layer.conditional=true;if(!std::isfinite(cycle)||(layer.pose.empty()&&(cycle<0||cycle>1)))throw std::runtime_error("invalid layer cycle");}
+            layer.conditional=layer.conditional||layer.flags!=0;
+            if(!layer.conditional&&layer.flags&0x1000u)layer.range.fill(0);
+            const auto target=sequences+index*212;const auto nameAt=std::int64_t(target)+std::int32_t(u(target+4));if(nameAt<0||std::uint64_t(nameAt)>=bytes.size())throw std::runtime_error("sequence layer name outside file");layer.name=text(nameAt,4096);m.addLayers.push_back(std::move(layer));
+        }
+    }else if(u(seq+152))throw std::runtime_error("empty sequence layer offset");
     validate_sequence_metadata(m,frames);return m;
 }
 template<class Append> void emit_sequence_options(const SequenceMetadata& m,Append append){
     auto quote=[](const std::string& s){return "\""+s+"\"";};
+    for(const auto& layer:m.addLayers){
+        if(!layer.conditional){append(" addlayer "+quote(layer.name));continue;}
+        std::ostringstream s;s.imbue(std::locale::classic());s<<std::setprecision(17)<<" blendlayer "<<quote(layer.name);
+        for(auto v:layer.range)s<<" "<<v;
+        if(!layer.pose.empty())s<<" poseparameter "<<quote(layer.pose);
+        if(layer.flags&0x1000u)s<<" local";
+        if(layer.flags&0x40u)s<<" spline";if(layer.flags&0x80u)s<<" xfade";if(layer.flags&0x200u)s<<" noblend";
+        append(s.str());
+    }
     if(!m.cyclePose.empty())append(" posecycle "+quote(m.cyclePose));
     if(!m.entryNode.empty())append(std::string(m.entryNode==m.exitNode&&!m.reverseTransition?" node ":m.reverseTransition?" rtransition ":" transition ")+quote(m.entryNode)+(m.entryNode==m.exitNode&&!m.reverseTransition?"":" "+quote(m.exitNode)));
     for(const auto& entry:{std::pair<std::uint32_t,const char*>{2,"snap"},{8,"autoplay"},{16,"post"},{32,"noanimation"},{0x100,"realtime"},{0x400,"hidden"}})if(m.flags&entry.first)append(std::string(" ")+entry.second);

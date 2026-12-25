@@ -9,6 +9,12 @@ AnimationBlock write_animation_block(const SmdDocument& bind,const std::vector<M
     std::size_t fileOffset,std::size_t budget) {
     if(clips.empty()||clips.size()>256||fileOffset%4||fileOffset>0x7fffffffu)
         throw std::runtime_error("animation block outside profile");
+    auto folded=[](std::string value){for(auto& c:value)if(c>='A'&&c<='Z')c+=32;return value;};
+    auto layerIndex=[&](const std::string& name){std::size_t found=clips.size();for(std::size_t i=0;i<clips.size();++i)if(folded(clips[i].name)==folded(name)){if(found!=clips.size())throw std::runtime_error("ambiguous layer sequence");found=i;}if(found==clips.size())throw std::runtime_error("unknown layer sequence");return found;};
+    // Reject cycles without traversing runtime animation data.
+    std::vector<unsigned> state(clips.size());
+    auto visit=[&](auto&& self,std::size_t i)->void{if(state[i]==1)throw std::runtime_error("cyclic sequence layers");if(state[i]==2)return;state[i]=1;for(const auto& name:clips[i].metadata.addLayers)self(self,layerIndex(name.name));state[i]=2;};
+    for(std::size_t i=0;i<clips.size();++i)visit(visit,i);
     std::size_t retained=0;
     std::unordered_set<std::string> names;
     for(const auto& clip:clips) {
@@ -71,6 +77,14 @@ AnimationBlock write_animation_block(const SmdDocument& bind,const std::vector<M
                 else{out.patch_u32(owner+8,0x400);text(owner+76,owner,e.name);}
                 for(std::size_t k=0;k<e.options.size();++k)out.patch_u8(owner+12+k,e.options[k]);
             }out.align(4);
+        }
+        if(!clip.metadata.addLayers.empty()){
+            out.patch_u32(s+148,clip.metadata.addLayers.size());const auto layers=out.bytes().size();out.reserve(clip.metadata.addLayers.size()*24);out.patch_relative(s+152,s,layers);
+            for(std::size_t j=0;j<clip.metadata.addLayers.size();++j){
+                const auto& layer=clip.metadata.addLayers[j];const auto row=layers+j*24;
+                out.patch_u32(row,layerIndex(layer.name));out.patch_u32(row+4,layer.flags);
+                for(std::size_t k=0;k<4;++k){BinaryWriter value(4);value.f32(!layer.pose.empty()?layer.range[k]:layer.conditional?layer.range[k]/double(clip.frames.size()-1):0);out.patch_u32(row+8+k*4,read_u32(value.bytes(),0));}
+            }
         }
         out.patch_u32(s+120,clip.metadata.reverseTransition?1u:0u);
         out.patch_u32(s+56,1); const auto blend=out.bytes().size();

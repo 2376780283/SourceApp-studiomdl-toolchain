@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
   if f.is_file(): (project/f.name).write_bytes(f.read_bytes())
  qc=(project/'model.qc').read_text()
  for command,bit in (('$opaque',0x4),('$mostlyopaque',0x8),('$obsolete',0x200),
-                     ('$noforcedfade',0x800),('$forcephonemecrossfade',0x1000),
+                     ('$staticprop',0x10),('$noforcedfade',0x800),('$forcephonemecrossfade',0x1000),
                      ('$ambientboost',0x10000),('$donotcastshadows',0x20000),('$casttextureshadows',0x40000)):
   (project/'model.qc').write_text(qc+'\n'+command+'\n')
   out=root/command[1:];run('experimental-build',project/'model.qc',out)
@@ -30,11 +30,11 @@ with tempfile.TemporaryDirectory() as tmp:
   flags=struct.unpack_from('<I',(out/'model.mdl').read_bytes(),152)[0]
   assert flags==0x804,hex(flags)
  # Independent flags accumulate and survive export together.
- commands=['$opaque','$obsolete','$noforcedfade','$forcephonemecrossfade',
+ commands=['$opaque','$obsolete','$staticprop','$noforcedfade','$forcephonemecrossfade',
            '$ambientboost','$donotcastshadows','$casttextureshadows']
  (project/'model.qc').write_text(qc+'\n'+'\n'.join(commands*2)+'\n')
  out=root/'combined';run('experimental-build',project/'model.qc',out)
- expected=0x4|0x200|0x800|0x1000|0x10000|0x20000|0x40000
+ expected=0x4|0x10|0x200|0x800|0x1000|0x10000|0x20000|0x40000
  assert struct.unpack_from('<I',(out/'model.mdl').read_bytes(),152)[0]==expected
  back=root/'combined-back';run('experimental-decompile',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',back)
  text=(back/'model.qc').read_text()

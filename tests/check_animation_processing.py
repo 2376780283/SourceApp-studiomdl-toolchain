@@ -77,10 +77,152 @@ with tempfile.TemporaryDirectory() as t:
   second=(rebuilt/'model.mdl').read_bytes();aa=struct.unpack_from('<I',second,184)[0];rr=aa+struct.unpack_from('<i',second,aa+24)[0]
   assert data[row:row+44]==second[rr:rr+44]
   run('experimental-export-sdk2013',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',root/('selected-root-sdk-'+label))
+ # Global engine-axis extraction and renamed roots measure the same second root.
+ for label,prefix in (('global','$root child\n'),('renamed','$renamebone child selected\n$root SELECTED\n')):
+  out=build(prefix+'$sequence walk rootmotion.smd LY LM motionrollback 0\n','root-'+label)
+  data=(out/'model.mdl').read_bytes();a=struct.unpack_from('<I',data,184)[0];row=a+struct.unpack_from('<i',data,a+24)[0]
+  assert struct.unpack_from('<ff',data,row+8)==(6,6)
+  assert struct.unpack_from('<3f',data,row+32)==(0,6,0)
+ # Distinct root directions expose accidental use of the first root in rotateto.
+ turning=['0 0 0 0 0 0 0\n1 0 0 0 0 0 0\n','0 1 0 0 0 0 0\n1 0 3 0 0 0 0\n','0 2 0 0 0 0 0\n1 0 6 0 0 0 0\n']
+ (p/'rootturn.smd').write_text(smd(turning).replace(head,rootshead,1))
+ out=build('$root child\n$sequence turn rootturn.smd rotateto 0\n','root-turn')
+ back=root/'root-turn-back';run('experimental-decompile',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',back)
+ recovered=skeleton(back/'animation_0.smd')
+ def namedposes(path):
+  import shlex
+  nodes=path.read_text().split('nodes\n')[1].split('end\n')[0].splitlines()
+  names={int(parts[0]):parts[1] for parts in map(shlex.split,nodes)}
+  return [{names[int(pose[0])]:pose for pose in frame} for frame in skeleton(path)]
+ for i,frame in enumerate(namedposes(back/'animation_0.smd')):
+  assert abs(frame['root'][1])<0.0002 and abs(frame['root'][2]+i)<0.0002
+  assert abs(frame['child'][1]-3*i)<0.0002 and abs(frame['child'][2])<0.0002
+ # Align uses the selected root's first-frame offset, then translates all roots.
+ reference=['0 20 0 0 0 0 0\n1 7 0 0 0 0 0\n']*3
+ (p/'rootalign.smd').write_text(smd(reference).replace(head,rootshead,1))
+ out=build('$root child\n$animation ref rootalign.smd\n$sequence aligned rootmotion.smd alignto ref\n','root-align')
+ back=root/'root-align-back';run('experimental-decompile',out/'model.mdl',out/'model.vvd',out/'model.dx90.vtx',back)
+ for i,frame in enumerate(namedposes(back/'animation_0.smd')):
+  assert abs(frame['root'][1]-(i+7))<0.0002 and abs(frame['child'][1]-(3*i+7))<0.0002
+ for label,option in (('to','walkalignto 2 ref LX LM'),('frames','walkalign 2 ref LX LM 0 2')):
+  out=build('$root child\n$animation ref rootalign.smd\n$sequence aligned rootmotion.smd '+option+'\n','root-walkalign-'+label)
+  data=(out/'model.mdl').read_bytes();a=struct.unpack_from('<I',data,184)[0];row=a+struct.unpack_from('<i',data,a+24)[0]
+  assert struct.unpack_from('<3f',data,row+32)==(0,-1,0)
+ (p/'reference.smd').write_text(savedreference)
+ # Hierarchy promotes child to a root; resolve selection after that edit.
+ out=build('$hierarchy child ""\n$root child\n$sequence walk motion.smd walkframe 2 LX LM\n','root-promoted')
+ (p/'reference.smd').write_text(savedreference.replace('1 "child" 0','1 "child" -1'))
+ (p/'model.qc').write_text(base+'$hierarchy child root\n$root child\n$sequence walk rootmotion.smd\n')
+ target=root/'root-demoted';run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
  (p/'reference.smd').write_text(savedreference)
  for label,name in (('missing','absent'),('nonroot','child'),('empty','""')):
   (p/'model.qc').write_text(base+'$root '+name+'\n$sequence test motion.smd\n')
   target=root/('root-reject-'+label);run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
+ # Unconditional addlayer emits Source's zero-filled 24-byte record and
+ # resolves forward sequence references case-insensitively.
+ layers=build('$bbox -100 -100 -100 100 100 100\n$sequence base motion.smd addlayer OVERLAY\n$sequence overlay motion.smd predelta hidden\n','addlayer')
+ data=(layers/'model.mdl').read_bytes();seq=struct.unpack_from('<I',data,192)[0]
+ assert struct.unpack_from('<I',data,seq+148)[0]==1
+ layer=seq+struct.unpack_from('<i',data,seq+152)[0]
+ assert data[layer:layer+24]==struct.pack('<hhIffff',1,0,0,0,0,0,0)
+ back=root/'addlayer-back';run('experimental-decompile',layers/'model.mdl',layers/'model.vvd',layers/'model.dx90.vtx',back)
+ assert ' addlayer "overlay"' in (back/'model.qc').read_text()
+ rebuilt=root/'addlayer-again';run('experimental-build',back/'model.qc',rebuilt)
+ again=(rebuilt/'model.mdl').read_bytes();seq2=struct.unpack_from('<I',again,192)[0];layer2=seq2+struct.unpack_from('<i',again,seq2+152)[0]
+ assert again[layer2:layer2+24]==data[layer:layer+24]
+ run('experimental-export-sdk2013',layers/'model.mdl',layers/'model.vvd',layers/'model.dx90.vtx',root/'addlayer-sdk')
+ for label,text in (('missing','$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd addlayer missing'),('self','$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd addlayer a'),('cycle','$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd addlayer b\n$sequence b motion.smd addlayer a'),('bounds','$sequence a motion.smd addlayer b\n$sequence b motion.smd'),('budget','$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd '+' '.join(['addlayer b']*33)+'\n$sequence b motion.smd')):
+  (p/'model.qc').write_text(base+text+'\n');target=root/('addlayer-reject-'+label)
+  run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
+ for field,value in ((148,33),(152,0x7fffffff)):
+  damaged=bytearray(data);struct.pack_into('<I',damaged,seq+field,value);path=root/f'layer-bad-{field}.mdl';path.write_bytes(damaged)
+  target=root/f'layer-bad-{field}';run('experimental-decompile',path,layers/'model.vvd',layers/'model.dx90.vtx',target,ok=False);assert not target.exists()
+ for label,field,value in (('index',0,65535),('self',0,0),('flags',4,1),('range',8,0x7fc00000),('nonfinite-end',20,0x7f800000)):
+  damaged=bytearray(data);struct.pack_into('<I',damaged,layer+field,value);path=root/f'layer-bad-{label}.mdl';path.write_bytes(damaged)
+  target=root/f'layer-bad-{label}';run('experimental-decompile',path,layers/'model.vvd',layers/'model.dx90.vtx',target,ok=False);assert not target.exists()
+ # Frame-driven layers share the ordered table, normalized by final parent
+ # frame count (not the referenced layer's frame count).
+ blend=build('$bbox -100 -100 -100 100 100 100\n$sequence base motion.smd numframes 5 addlayer overlay blendlayer OVERLAY 0.25 1 3 4 spline xfade noblend addlayer overlay\n$sequence overlay motion.smd predelta hidden\n','blendlayer')
+ bd=(blend/'model.mdl').read_bytes();bs=struct.unpack_from('<I',bd,192)[0];bt=bs+struct.unpack_from('<i',bd,bs+152)[0]
+ assert struct.unpack_from('<I',bd,bs+148)[0]==3
+ assert bd[bt:bt+24]==struct.pack('<hhIffff',1,0,0,0,0,0,0)
+ assert bd[bt+24:bt+48]==struct.pack('<hhIffff',1,0,0x2c0,0.0625,0.25,0.75,1)
+ assert bd[bt+48:bt+72]==bd[bt:bt+24]
+ bb=root/'blendlayer-back';run('experimental-decompile',blend/'model.mdl',blend/'model.vvd',blend/'model.dx90.vtx',bb)
+ br=root/'blendlayer-again';run('experimental-build',bb/'model.qc',br)
+ rd=(br/'model.mdl').read_bytes();rs=struct.unpack_from('<I',rd,192)[0];rt=rs+struct.unpack_from('<i',rd,rs+152)[0];assert rd[rt:rt+72]==bd[bt:bt+72]
+ run('experimental-export-sdk2013',blend/'model.mdl',blend/'model.vvd',blend/'model.dx90.vtx',root/'blendlayer-sdk')
+ sd=(root/'blendlayer-sdk'/'model.mdl').read_bytes();ss=struct.unpack_from('<I',sd,192)[0];st=ss+struct.unpack_from('<i',sd,ss+152)[0];assert sd[st:st+72]==bd[bt:bt+72]
+ for label,field,bits in (('pose',0,0x10001),('pose-flag',4,0x400),('local-flag',4,0x1000),('pose-local',4,0x5000),('negative',8,0xbf800000),('unordered',12,0x3f800000),('out-of-cycle',20,0x40000000)):
+  damaged=bytearray(bd);struct.pack_into('<I',damaged,bt+24+field,bits);path=root/f'blend-bad-{label}.mdl';path.write_bytes(damaged)
+  target=root/f'blend-bad-{label}';run('experimental-decompile',path,blend/'model.vvd',blend/'model.dx90.vtx',target,ok=False);assert not target.exists()
+ for index,options in enumerate(('0 1 3 2','-1 0 1 2','0 0 1 3','0 nan 1 2','0 0 1 2 local unsupported','0 0 1 2 poseparameter test')):
+  (p/'model.qc').write_text(base+'$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd blendlayer b '+options+'\n$sequence b motion.smd\n')
+  target=root/f'blendlayer-invalid-{index}';run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
+ for label,definition in (
+     ('one-frame','$sequence a motion.smd numframes 1 blendlayer b 0 0 0 0\n$sequence b motion.smd'),
+     ('missing','$sequence a motion.smd blendlayer missing 0 0 1 2'),
+     ('mixed-cycle','$sequence a motion.smd blendlayer b 0 0 1 2\n$sequence b motion.smd addlayer a'),
+     ('shared-budget','$sequence a motion.smd '+' '.join(['addlayer b blendlayer b 0 0 1 2']*17)+'\n$sequence b motion.smd')):
+  (p/'model.qc').write_text(base+'$bbox -100 -100 -100 100 100 100\n'+definition+'\n')
+  target=root/f'blend-reject-{label}';run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
+ # Non-dyadic normalization must preserve the float32 table, not round to frames.
+ fractional=build('$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd numframes 8 blendlayer b 0.1 1.3 4.7 6.9\n$sequence b motion.smd\n','blend-fractional')
+ fd=(fractional/'model.mdl').read_bytes();fs=struct.unpack_from('<I',fd,192)[0];ft=fs+struct.unpack_from('<i',fd,fs+152)[0]
+ assert fd[ft:ft+24]==struct.pack('<hhIffff',1,0,0,0.1/7,1.3/7,4.7/7,6.9/7)
+ fb=root/'blend-fractional-back';run('experimental-decompile',fractional/'model.mdl',fractional/'model.vvd',fractional/'model.dx90.vtx',fb)
+ fr=root/'blend-fractional-again';run('experimental-build',fb/'model.qc',fr)
+ rd=(fr/'model.mdl').read_bytes();rs=struct.unpack_from('<I',rd,192)[0];rt=rs+struct.unpack_from('<i',rd,rs+152)[0];assert rd[rt:rt+24]==fd[ft:ft+24]
+ # Pose-driven layers store raw pose units, including negative ranges, and
+ # work with a one-frame parent. Resolve a nonzero, forward-declared index.
+ posed=build('$bbox -100 -100 -100 100 100 100\n$sequence a motion.smd numframes 1 blendlayer b -90 -30 30 90 poseparameter AIM spline\n$sequence b motion.smd\n$poseparameter unused 0 1\n$poseparameter aim -90 90\n','pose-layer')
+ pd=(posed/'model.mdl').read_bytes();ps=struct.unpack_from('<I',pd,192)[0];pt=ps+struct.unpack_from('<i',pd,ps+152)[0]
+ assert pd[pt:pt+24]==struct.pack('<hhIffff',1,1,0x4040,-90,-30,30,90)
+ pb=root/'pose-layer-back';run('experimental-decompile',posed/'model.mdl',posed/'model.vvd',posed/'model.dx90.vtx',pb)
+ assert 'poseparameter "aim"' in (pb/'model.qc').read_text()
+ pr=root/'pose-layer-again';run('experimental-build',pb/'model.qc',pr)
+ rd=(pr/'model.mdl').read_bytes();rs=struct.unpack_from('<I',rd,192)[0];rt=rs+struct.unpack_from('<i',rd,rs+152)[0];assert rd[rt:rt+24]==pd[pt:pt+24]
+ sdk=root/'pose-layer-sdk';run('experimental-export-sdk2013',posed/'model.mdl',posed/'model.vvd',posed/'model.dx90.vtx',sdk)
+ sd=(sdk/'model.mdl').read_bytes();ss=struct.unpack_from('<I',sd,192)[0];st=ss+struct.unpack_from('<i',sd,ss+152)[0];assert sd[st:st+24]==pd[pt:pt+24]
+ for label,field,bits in (('index',0,0x180001),('flagless-index',4,0x40),('unordered',12,0x42c80000),('nonfinite',8,0x7f800000),('local',4,0x1040),('pose-local',4,0x5040)):
+  damaged=bytearray(pd);struct.pack_into('<I',damaged,pt+field,bits);path=root/f'pose-layer-bad-{label}.mdl';path.write_bytes(damaged)
+  target=root/f'pose-layer-bad-{label}';run('experimental-decompile',path,posed/'model.vvd',posed/'model.dx90.vtx',target,ok=False);assert not target.exists()
+ for label,options in (('unknown','poseparameter missing'),('duplicate','poseparameter aim poseparameter aim'),('unsupported','poseparameter aim local unsupported')):
+  (p/'model.qc').write_text(base+'$bbox -100 -100 -100 100 100 100\n$poseparameter aim -90 90\n$sequence a motion.smd blendlayer b -90 -30 30 90 '+options+'\n$sequence b motion.smd\n')
+  target=root/f'pose-layer-reject-{label}';run('experimental-build',p/'model.qc',target,ok=False);assert not target.exists()
+ # Local context requires both layer and parent sequence bits; mixed tables
+ # preserve per-layer locality, and recovery reconstructs the parent bit.
+ for mode,interval,suffix,flags in (('frame','0 0 1 2','',0x1000),('pose','-90 -30 30 90',' poseparameter aim',0x5000)):
+  local=build('$bbox -100 -100 -100 100 100 100\n$poseparameter aim -90 90\n$sequence a motion.smd addlayer b blendlayer b '+interval+suffix+' local local\n$sequence b motion.smd\n','local-'+mode)
+  ld=(local/'model.mdl').read_bytes();ls=struct.unpack_from('<I',ld,192)[0];lt=ls+struct.unpack_from('<i',ld,ls+152)[0]
+  assert struct.unpack_from('<I',ld,ls+12)[0]==0x200
+  assert struct.unpack_from('<I',ld,ls+212+12)[0]==0
+  assert struct.unpack_from('<I',ld,lt+4)[0]==0
+  assert struct.unpack_from('<I',ld,lt+28)[0]==flags
+  lb=root/('local-back-'+mode);run('experimental-decompile',local/'model.mdl',local/'model.vvd',local/'model.dx90.vtx',lb)
+  lr=root/('local-again-'+mode);run('experimental-build',lb/'model.qc',lr)
+  rd=(lr/'model.mdl').read_bytes();rs=struct.unpack_from('<I',rd,192)[0];rt=rs+struct.unpack_from('<i',rd,rs+152)[0]
+  assert rd[rt:rt+48]==ld[lt:lt+48] and struct.unpack_from('<I',rd,rs+12)[0]==0x200
+  sdk=root/('local-sdk-'+mode);run('experimental-export-sdk2013',local/'model.mdl',local/'model.vvd',local/'model.dx90.vtx',sdk)
+  sd=(sdk/'model.mdl').read_bytes();ss=struct.unpack_from('<I',sd,192)[0];st=ss+struct.unpack_from('<i',sd,ss+152)[0]
+  assert sd[st:st+48]==ld[lt:lt+48] and struct.unpack_from('<I',sd,ss+12)[0]==0x200
+  for label,at,bits in (('missing-parent',ls+12,0),('missing-layer',lt+28,flags&~0x1000),('orphan-parent',ls+212+12,0x200)):
+   damaged=bytearray(ld);struct.pack_into('<I',damaged,at,bits);path=root/f'local-{mode}-{label}.mdl';path.write_bytes(damaged)
+   target=root/f'local-{mode}-{label}';run('experimental-decompile',path,local/'model.vvd',local/'model.dx90.vtx',target,ok=False);assert not target.exists()
+ # Source writes pose+local flags together. Runtime local blending ignores
+ # the pose-parameter interval path, so preserve both raw flags/pose index
+ # while limiting claims to binary metadata round-trip.
+ pl=build('$bbox -100 -100 -100 100 100 100\n$poseparameter unused 0 1\n$poseparameter aim -90 90\n$sequence a motion.smd numframes 3 blendlayer b -90 -30 30 90 poseparameter aim local spline\n$sequence b motion.smd\n','pose-local-roundtrip')
+ pld=(pl/'model.mdl').read_bytes();pls=struct.unpack_from('<I',pld,192)[0];plt=pls+struct.unpack_from('<i',pld,pls+152)[0]
+ assert struct.unpack_from('<I',pld,plt+4)[0]==0x5040
+ assert struct.unpack_from('<I',pld,plt)[0]>>16==1
+ plb=root/'pose-local-back';run('experimental-decompile',pl/'model.mdl',pl/'model.vvd',pl/'model.dx90.vtx',plb)
+ pla=root/'pose-local-again';run('experimental-build',plb/'model.qc',pla)
+ pld2=(pla/'model.mdl').read_bytes();pls2=struct.unpack_from('<I',pld2,192)[0];plt2=pls2+struct.unpack_from('<i',pld2,pls2+152)[0]
+ assert pld2[plt2:plt2+24]==pld[plt:plt+24] and struct.unpack_from('<I',pld2,pls2+12)[0]&0x200
+ plsdk=root/'pose-local-sdk';run('experimental-export-sdk2013',pl/'model.mdl',pl/'model.vvd',pl/'model.dx90.vtx',plsdk)
+ pld3=(plsdk/'model.mdl').read_bytes();pls3=struct.unpack_from('<I',pld3,192)[0];plt3=pls3+struct.unpack_from('<i',pld3,pls3+152)[0]
+ assert pld3[plt3:plt3+24]==pld[plt:plt+24] and struct.unpack_from('<I',pld3,pls3+12)[0]&0x200
  # A later reference edits shared animation state; metadata is sequence-local.
  options='hidden snap autoplay realtime fadein 0.125 fadeout 0.75 activity ACT_TEST 3\n event 5004 0 "hello"\n event CUSTOM_EVENT 4 "tail"'
  out=build('$animation shared motion.smd\n$sequence first shared\n$sequence second shared { numframes 5 compress 2 fps 18\n'+options.replace(' 4 "tail"',' 2 "tail"')+'\n}\n','shared')

@@ -729,7 +729,7 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                             auto option=c.take(); const auto key=lower(option.text);
                             if(kind=="$body") throw Failure(option,"unsupported body source option");
                             if(kind=="$cmdlist"&&key!="cmdlist"&&key!="compress"&&key!="numframes"&&key!="noanimation"&&key!="lineardelta"&&key!="splinedelta"&&key!="subtract"&&key!="presubtract"&&key!="derivative"&&key!="weightlist"&&key!="match"&&key!="walkframe"&&key!="walkalign"&&key!="walkalignto"&&key!="fixuploop"&&key!="rotateto"&&key!="alignto"&&key!="align"&&key!="alignbone"&&key!="alignboneto"&&key!="counterrotate"&&key!="counterrotateto"&&key!="matchblend"&&key!="worldspaceblend"&&key!="worldspaceblendloop")throw Failure(option,"unsupported command list instruction");
-                            const bool repeat=key=="cmdlist"||key=="compress"||key=="numframes"||key=="event"||key=="subtract"||key=="presubtract"||key=="lineardelta"||key=="splinedelta"||key=="noanimation"||key=="derivative"||key=="weightlist"||key=="match"||key=="walkframe"||key=="fixuploop"||key=="rotateto"||key=="alignto"||key=="align"||key=="alignbone"||key=="alignboneto"||key=="counterrotateto"||key=="counterrotate"||key=="matchblend"||key=="worldspaceblend"||key=="worldspaceblendloop"||key=="toolchain_movement"||key=="walkalign"||key=="walkalignto";
+                            const bool repeat=key=="blendlayer"||key=="addlayer"||key=="cmdlist"||key=="compress"||key=="numframes"||key=="event"||key=="subtract"||key=="presubtract"||key=="lineardelta"||key=="splinedelta"||key=="noanimation"||key=="derivative"||key=="weightlist"||key=="match"||key=="walkframe"||key=="fixuploop"||key=="rotateto"||key=="alignto"||key=="align"||key=="alignbone"||key=="alignboneto"||key=="counterrotateto"||key=="counterrotate"||key=="matchblend"||key=="worldspaceblend"||key=="worldspaceblendloop"||key=="toolchain_movement"||key=="walkalign"||key=="walkalignto";
                             if(!repeat&&!options.insert(key).second)throw Failure(option,"duplicate source option");
                             auto value=[&](){auto v=c.take();if(v.line!=option.line||(!v.quoted&&(v.text=="{"||v.text=="}"||(!v.text.empty()&&v.text[0]=='$'))))throw Failure(v,"missing animation option argument");return v;};
                             if(key=="cmdlist"){
@@ -849,6 +849,25 @@ CheckResult check_qc(const std::filesystem::path& entry,std::size_t maxIncludeDe
                             else if(kind=="$sequence"&&(key=="node"||key=="transition"||key=="rtransition")){
                                 auto node=[&](){const auto name=value().text;auto& nodes=result.project.transitionNodes;const auto found=std::find_if(nodes.begin(),nodes.end(),[&](const auto& existing){return lower(existing)==lower(name);});if(found!=nodes.end())return *found;if(nodes.size()>=128)throw Failure(option,"transition node budget");nodes.push_back(name);return name;};
                                 source.metadata.entryNode=node();source.metadata.exitNode=key=="node"?source.metadata.entryNode:node();source.metadata.reverseTransition=key=="rtransition";
+                            }
+                            else if(kind=="$sequence"&&(key=="addlayer"||key=="blendlayer")){
+                                const auto name=value();if(name.text.empty()||source.metadata.addLayers.size()>=32)throw Failure(option,"invalid layer name or layer budget");
+                                SequenceMetadata::Layer layer;layer.name=name.text;layer.conditional=key=="blendlayer";
+                                if(layer.conditional){
+                                    for(auto& x:layer.range)x=number(value());
+                                    while(!c.done()&&c.peek().line==option.line){
+                                        const auto flag=lower(c.peek().text);
+                                        if(flag=="poseparameter"){
+                                            c.take();if(!layer.pose.empty())throw Failure(option,"duplicate layer pose parameter");
+                                            layer.pose=value().text;layer.flags|=0x4000u;
+                                        }else if(flag=="local"){
+                                            c.take();layer.flags|=0x1000u;source.metadata.flags|=0x200u;
+                                        }else if(flag=="xfade"||flag=="spline"||flag=="noblend"){
+                                            c.take();layer.flags|=flag=="xfade"?0x80u:flag=="spline"?0x40u:0x200u;
+                                        }else break;
+                                    }
+                                }
+                                source.metadata.addLayers.push_back(std::move(layer));
                             }
                             else if(kind=="$sequence"&&(key=="fadein"||key=="fadeout")){
                                 const auto n=number(value());if(n<0||n>std::numeric_limits<float>::max())throw Failure(option,"invalid sequence fade");

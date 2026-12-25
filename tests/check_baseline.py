@@ -11,12 +11,12 @@ capabilities = json.loads((root / 'spec/capabilities.json').read_text())
 assert [(x['name'], x['reference_handler']) for x in capabilities['commands']] == reference
 assert len(reference) == 94
 controlled = set(capabilities['experimental_qc_subsets'])
-assert capabilities['controlled_subset_command_count'] == len(controlled) == 50
+assert capabilities['controlled_subset_command_count'] == len(controlled) == 51
 assert capabilities['full_reference_semantics_accepted'] == 0
 assert all(x['status'] == ('controlled-subset' if x['name'] in controlled else 'unimplemented') for x in capabilities['commands'])
 assert capabilities['status'] == 'experimental-subsets'
 assert capabilities['command_status_scope'] == 'complete-reference-semantics'
-assert set(capabilities['experimental_qc_subsets']) == {'$poseparameter','$cmdlist','$calctransitions','$skiptransition','$motionrollback','$weightlist','$defaultweightlist','$modelname','$surfaceprop','$jointsurfaceprop','$jointcontents','$contents','$noforcedfade','$opaque','$mostlyopaque','$obsolete','$forcephonemecrossfade','$ambientboost','$donotcastshadows','$casttextureshadows','$constantdirectionallight','$allowrootlods','$minlod','$checkuv','$bonesaveframe','$cdmaterials','$body','$bodygroup','$texturegroup','$attachment','$bonemerge','$screenalign','$hbox','$hboxset','$animation','$sequence','$scale','$origin','$upaxis','$renamebone','$renamematerial','$eyeposition','$illumposition','$bbox','$cbox','$maxeyedeflection','$hierarchy','$heirarchy','$insertbone'}
+assert set(capabilities['experimental_qc_subsets']) == {'$root','$poseparameter','$cmdlist','$calctransitions','$skiptransition','$motionrollback','$weightlist','$defaultweightlist','$modelname','$surfaceprop','$jointsurfaceprop','$jointcontents','$contents','$noforcedfade','$opaque','$mostlyopaque','$obsolete','$forcephonemecrossfade','$ambientboost','$donotcastshadows','$casttextureshadows','$constantdirectionallight','$allowrootlods','$minlod','$checkuv','$bonesaveframe','$cdmaterials','$body','$bodygroup','$texturegroup','$attachment','$bonemerge','$screenalign','$hbox','$hboxset','$animation','$sequence','$scale','$origin','$upaxis','$renamebone','$renamematerial','$eyeposition','$illumposition','$bbox','$cbox','$maxeyedeflection','$hierarchy','$heirarchy','$insertbone','$staticprop'}
 assert set(capabilities['experimental_auxiliary_syntax']) == {'$toolchain_node','$toolchain_route','$include','$definevariable','$definemacro'}
 assert len(set(capabilities['business_domains']['partial'])) == 7
 assert capabilities['business_domains']['fully_accepted'] == []

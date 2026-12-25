@@ -3,6 +3,7 @@
 #include "../core/animation_math.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 namespace model_toolchain {
 // Translation-only extractLinearMotion: the curve is measured against the

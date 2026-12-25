@@ -6,7 +6,7 @@
   "command_status_scope": "complete-reference-semantics",
   "experimental_qc_subsets": {
     "$modelname": "single relative mdl output name",
-    "$root": "global last declaration selects case-insensitive final top-level bone for motion extraction, rotateto and default root alignment; must exist in every source; baked recovery, non-top-level roots rejected", 
+    "$root": "global last declaration selects case-insensitive final top-level bone for motion extraction, rotateto and default root alignment; must exist in every source; baked recovery, non-top-level roots rejected",
     "$surfaceprop": "model-level property stored in the MDL header and restored by experimental project export",
     "$jointsurfaceprop": "case-insensitive bone-name overrides with parent-surface inheritance, generated MDL bone surface strings and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
     "$jointcontents": "controlled grate/ladder/solid/monster/notsolid bone overrides with parent contents inheritance, generated MDL bone records and experimental/PC QC recovery; optimized/collapsed Source bone mapping not qualified",
@@ -21,7 +21,7 @@
     "$texturegroup": "one rectangular group; ordered identity-plus-replacement skin families, explicit path identity, max 256 families/65536 expanded entries; QC recovery and SDK2013 preservation",
     "$bodygroup": "ordered explicit SMD studio/blank choices; 32 per group, 128 aggregate models, signed-int body base; generated MDL/VTX and QC recovery; no studio options/flex",
     "$animation": "named explicit SMD, shared reference mutation, frame ranges, ordered compress/numframes/noanimation/lineardelta/splinedelta/subtract/presubtract/derivative/weightlist/match; walkframe LX/LY/LZ/LZR with optional LM and explicit loop, Z-yaw midpoint turn disambiguation and cumulative rotated path segments, piecewise movement write/read and baked local-pose recovery with experimental toolchain_movement records; global engine-axis LX/LY/LZ with motionrollback (default 0.2 seconds), translation/yaw walkalign/walkalignto using earlier absolute references; fixuploop smoothing, pre-extraction rotateto, world-space translation/rotation-axis align/alignbone and alignto/alignboneto, singular rotation axes rejected; explicit-world-target counterrotateto and signed-window matchblend with loop wrapping for absolute animations; fixed-reference worldspaceblend world rotations and child posweight positions; worldspaceblendloop local-pose cycle sampling with nonnegative phase; world-space operations reject Delta references; counterrotate from compatible earlier body bind and declaration rotation; global X/Y/Z/XR/YR/ZR root first-frame channel locking in engine coordinates before ordered commands, absolute only; startloop movement with unchanged path frame domain; loop closure/startloop/fudgeloop; dense frames, bounded translation motion extraction; no full motion/IK/blends",
-    "$sequence": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; no multidimensional blend/layers/IK",
+    "$sequence": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; addlayer and blendlayer share 32 ordered local forward references; blendlayer ordered parent-frame intervals normalized to cycles or raw ordered pose units with explicit poseparameter reference, spline/xfade/noblend/local flags with strict local layer-parent flag consistency; cyclic/ambiguous/missing references rejected, explicit bbox required; no multidimensional blend/IK or runtime layer qualification",
     "$weightlist": "bounded named [0,1] bone weights, separate posweight and inherited descendants; final sequence mask recovery",
     "$poseparameter": "up to 24 explicit case-insensitive unique names; optional start/end default zero, ordered finite range, wrap or positive loop; 20-byte descriptors, posecycle named lookup/implicit zero-range creation with sequence flag/index, strict generated recovery and SDK preservation; no blend inference yet",
     "$cmdlist": "up to 128 earlier named lists of supported ordered animation commands; nested copy at parse time, combined command budget 128; no conditions or unsupported commands",
@@ -45,6 +45,7 @@
     "$bonesaveframe": "explicit final bone names with position/rotation flags 0x200000/0x400000; emits generated bone flags and reconstructs declarations from MDL/PC headers; no-option Source auto-default mode is not represented",
     "$checkuv": "explicit 0to1 only; inclusive normalized range checked on float32 imported/flipped UVs of all loaded SMD sources; failures reject build; validation policy not serialized or recovered; overlap/inverse/gutter and bare all-check mode unsupported",
     "$allowrootlods": "integer [0,255] count stored at header +378; Source declaration-order interaction with $minlod applied; generated and supported PC QC recovery; single LOD output, no LOD generation",
+    "$staticprop": "sets MDL STUDIOHDR_FLAGS_STATIC_PROP (0x10); no static-prop bone processing claimed",
     "$constantdirectionallight": "finite [0,1] scalar; Source float32 times 255 truncated to header byte +376 with flag 0x2000; last declaration wins; generated and supported PC QC recovery of quantized value; renderer not qualified",
     "$noforcedfade": "model header no-forced-fade flag (0x800), generated and experimental QC project roundtrip",
     "$opaque": "force opaque header bit (0x4), overrides mostlyopaque in either declaration order; experimental QC roundtrip",
@@ -173,7 +174,7 @@
       "name": "$sequence",
       "reference_handler": "Cmd_Sequence",
       "status": "controlled-subset",
-      "notes": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; no multidimensional blend/layers/IK"
+      "notes": "explicit SMD or single earlier animation; flags/fades/activity/legacy numeric and named events, Delta/pre/post flags and weights, strict generated recovery/SDK; node/transition/rtransition with ordered named nodes and direct/reverse routes, strict graph recovery; addlayer and blendlayer share 32 ordered local forward references; blendlayer ordered parent-frame intervals normalized to cycles or raw ordered pose units with explicit poseparameter reference, spline/xfade/noblend/local flags with strict local layer-parent flag consistency; cyclic/ambiguous/missing references rejected, explicit bbox required; no multidimensional blend/IK or runtime layer qualification"
     },
     {
       "name": "$append",
@@ -384,7 +385,8 @@
     {
       "name": "$staticprop",
       "reference_handler": "Cmd_StaticProp",
-      "status": "unimplemented"
+      "status": "controlled-subset",
+      "notes": "sets Source STUDIOHDR_FLAGS_STATIC_PROP (0x10) in experimental generated MDL; does not implement static-prop bone processing or runtime prop semantics"
     },
     {
       "name": "$zbrush",
@@ -612,6 +614,6 @@
     "$pushd": "source directory stack; depth <=32",
     "$popd": "pop; bottom is no-op"
   },
-  "controlled_subset_command_count": 50,
+  "controlled_subset_command_count": 51,
   "full_reference_semantics_accepted": 0
 }

@@ -49,6 +49,14 @@ struct SequenceMetadata {
     bool reverseTransition=false;
     struct Event { std::string name,options; int frame=0; };
     std::vector<Event> events;
+    struct Layer {
+        std::string name;
+        bool conditional=false;
+        std::string pose; // Empty for parent-frame driven layers.
+        std::array<double,4> range{}; // Parent frames or raw pose units.
+        std::uint32_t flags=0;
+    };
+    std::vector<Layer> addLayers; // Ordered unconditional and frame-driven layers.
 };
 struct PoseParameter {
     std::string name;
